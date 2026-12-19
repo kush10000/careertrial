@@ -44,7 +44,7 @@ describe('Hindi', () => {
   it('fills in names and numbers', () => {
     expect(tr('hi', '{n} of {total}', { n: 1, total: 5 })).toBe('5 में से 1');
     const note = callNote({ ...initialState, factsFound: ['udhaar', 'stock'], ended: 'goal' }, personas.ramesh, 'hi');
-    expect(note).toBe('रमेश के साथ कॉल में 2 में से 2 परेशानियाँ पता कीं और 15 मिनट के डेमो के लिए हाँ मिली।');
+    expect(note).toBe('रमेश के साथ कॉल में 2 परेशानियों में से 2 का पता चला और 15 मिनट के डेमो के लिए हाँ मिली।');
   });
 
   it.each([
