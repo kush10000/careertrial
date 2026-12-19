@@ -5,6 +5,7 @@ import { Button, Celebrate } from "../ui";
 import { timing } from "../ui";
 import { cases } from "../data/code";
 import type { Run } from "../runner/worker";
+import { useTr } from "../i18n";
 const Editor = dynamic(
   async () => {
     const m = await import("@monaco-editor/react");
@@ -46,9 +47,10 @@ export function CodeEditor({
   );
 }
 export function TestRunner({ result }: { result?: Run }) {
+  const { t, d } = useTr();
   return (
     <div aria-live="polite">
-      {result?.error}
+      {result?.error && d(result.error)}
       {cases.map(({ n, value }, i) => (
         <motion.div
           className="py-4 border-b"
@@ -60,13 +62,17 @@ export function TestRunner({ result }: { result?: Run }) {
           <b
             className={result?.passed[i] ? "text-success" : "text-danger"}
           >
-            {!result ? "Pending" : result.passed[i] ? "✓ Passed" : "✕ Failed"}
+            {t(!result ? "Pending" : result.passed[i] ? "✓ Passed" : "✕ Failed")}
           </b>
           <p>
-            {n === 0
-              ? "An empty cart"
-              : "An order with " + n + " item" + (n > 1 ? "s" : "")}{" "}
-            shows a {value}-minute estimate.
+            {t(
+              n === 0
+                ? "An empty cart shows a {m}-minute estimate."
+                : n === 1
+                  ? "An order with 1 item shows a {m}-minute estimate."
+                  : "An order with {n} items shows a {m}-minute estimate.",
+              { n, m: value },
+            )}
           </p>
         </motion.div>
       ))}
@@ -76,10 +82,11 @@ export function TestRunner({ result }: { result?: Run }) {
   );
 }
 export function Pipeline({ stage, error }: { stage: number; error?: string }) {
+  const { t, d } = useTr();
   return (
     <>
       <div className="flex text-xs gap-1">
-        {["Build", "Test", "Review", "Deploy 10%", "Deploy 100%"].map(
+        {(["Build", "Test", "Review", "Deploy 10%", "Deploy 100%"] as const).map(
           (s, i) => (
             <div key={s} className="flex-1">
               <motion.div
@@ -96,14 +103,15 @@ export function Pipeline({ stage, error }: { stage: number; error?: string }) {
                 }}
                 transition={{ duration: timing.medium }}
               />
-              {s}
+              {t(s)}
             </div>
           ),
         )}
       </div>
       {stage === 1 && (
         <p className="text-danger">
-          Test failed · {error || "Empty cart returned 25 instead of 0."}
+          {t("Test failed")} ·{" "}
+          {error ? d(error) : t("Empty cart returned 25 instead of 0.")}
         </p>
       )}
     </>
@@ -116,6 +124,7 @@ export function PullRequest({
   code: string;
   resolve: (i: number, s: string) => void;
 }) {
+  const { t } = useTr();
   const [answers, set] = useState(["", ""]);
   return (
     <>
@@ -128,11 +137,13 @@ export function PullRequest({
             i,
           ) && (
             <div className="p-3 border rounded-[var(--radius)] space-y-2">
-              <b>Isha · Reviewer</b>
+              <b>{t("Isha")} · {t("Reviewer")}</b>
               <p>
-                {i
-                  ? "An empty cart would show 25 minutes. Can you handle zero?"
-                  : "Could we rename items to itemCount?"}
+                {t(
+                  i
+                    ? "An empty cart would show 25 minutes. Can you handle zero?"
+                    : "Could we rename items to itemCount?",
+                )}
               </p>
               {answers[i] ? (
                 answers[i]
@@ -144,7 +155,7 @@ export function PullRequest({
                     const s =
                       String(
                         new FormData(e.currentTarget).get("reply"),
-                      ).trim() || "Resolved";
+                      ).trim() || t("Resolved");
                     const a = [...answers];
                     a[i] = s;
                     set(a);
@@ -154,9 +165,9 @@ export function PullRequest({
                   <input
                     className="w-36"
                     name="reply"
-                    placeholder="Reply (optional)"
+                    placeholder={t("Reply (optional)")}
                   />
-                  <Button variant="outline">Reply / resolve</Button>
+                  <Button variant="outline">{t("Reply / resolve")}</Button>
                 </form>
               )}
             </div>

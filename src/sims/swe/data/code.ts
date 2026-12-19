@@ -1,3 +1,6 @@
+import type { Locale } from "../../../contracts";
+import { tr } from "../i18n";
+
 export const order = `function total(order) {
   const price = order.price;
   const count = order.count;
@@ -13,12 +16,13 @@ export const order = `function total(order) {
 
   return bill;
 }`;
-export const starter = `function estimate(items) {
-  // 25 minutes + 5 per item
-  // An empty cart takes 0 minutes
+export const starter = (locale: Locale) => `function estimate(items) {
+  // ${tr(locale, "25 minutes + 5 per item")}
+  // ${tr(locale, "An empty cart takes 0 minutes")}
   return items;
 }`;
-export const ci = starter.replace("return items", "return 25 + items * 5");
+export const ci = (locale: Locale) =>
+  starter(locale).replace("return items", "return 25 + items * 5");
 export const cases = [0, 1, 2, 5].map((n) => ({
   n,
   value: n ? 25 + 5 * n : 0,
@@ -47,10 +51,10 @@ export function saveWeek() {
     // Storage full or blocked: keep it in memory.
   }
 }
-export function candidate(feature: string) {
-  if (!feature) return ci;
+export function candidate(feature: string, locale: Locale) {
+  if (!feature) return ci(locale);
   return `function estimate(items) {
-  // A teammate added a fallback for missing estimates.
+  // ${tr(locale, "A teammate added a fallback for missing estimates.")}
   return calculate(items) || 25;
 }
 

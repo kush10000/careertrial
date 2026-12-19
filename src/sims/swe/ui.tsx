@@ -12,6 +12,8 @@ import {
   motion,
 } from '../../contracts/ui';
 
+import { useTr } from './i18n';
+
 export { prefersReducedMotion } from '../../contracts/ui';
 
 /** Durations in seconds, taken from the shared motion tokens. */
@@ -40,15 +42,17 @@ export function Toast({ children }: { children: ReactNode }) {
   );
 }
 
-export function ProgressBar({ value, label = 'Progress through the day' }: { value: number; label?: string }) {
-  return <SharedProgressBar value={value} label={label} accent={ACCENT} />;
+export function ProgressBar({ value }: { value: number }) {
+  const { t } = useTr();
+  return <SharedProgressBar value={value} label={t('Progress through the day')} accent={ACCENT} />;
 }
 
 /** Text label plus the shared confetti burst. */
 export function Celebrate() {
+  const { t } = useTr();
   return (
     <div role="status" className="relative text-center font-bold text-success">
-      All tests passed!
+      {t('All tests passed!')}
       <SharedCelebrate />
     </div>
   );

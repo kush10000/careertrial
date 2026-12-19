@@ -5,6 +5,7 @@ import feature from "./scenarios/feature";
 import incident from "./scenarios/incident";
 import deploy from "./scenarios/deploy";
 import week from "./scenarios/week";
+import { inHindi } from "./i18n";
 const tasks: Record<string, string[]> = {
   standup: [
     "",
@@ -210,6 +211,6 @@ export default {
   careerId: "swe",
   displayName: "Software Engineer",
   tagline: "Ship features, fix production, deploy",
-  scenarios,
+  scenarios: [...scenarios, ...scenarios.map(inHindi)],
   Component,
 } satisfies CareerModule;

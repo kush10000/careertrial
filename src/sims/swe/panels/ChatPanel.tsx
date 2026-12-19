@@ -2,8 +2,9 @@ import { motion } from "motion/react";
 import { Send } from "lucide-react";
 import { useState } from "react";
 import { timing } from "../ui";
+import { useTr, type Text } from "../i18n";
 export type Message = [number, string];
-export const prompts = [
+export const prompts: Text[] = [
   "What is the base time?",
   "How much per item?",
   "What if the cart is empty?",
@@ -20,13 +21,14 @@ export function ChatPanel({
   send: (q: string) => void;
   suggest: boolean;
 }) {
+  const { t } = useTr();
   const [q, set] = useState("");
   return (
     <div className="flex flex-col h-full">
       <h2 className="border-b p-4 font-bold text-base">
-        <span className="text-muted mr-2">#</span> engineering{" "}
+        <span className="text-muted mr-2">#</span> {t("engineering")}{" "}
         <span className="text-success float-right text-xs mt-1">
-          ● Online
+          ● {t("Online")}
         </span>
       </h2>
       <div
@@ -93,22 +95,24 @@ export function ChatPanel({
               </svg>
             </span>
             <div className="break-words min-w-0">
-              <b>{["Arjun", "Mira", "Isha", "You"][id]}</b>{" "}
+              <b>{t((["Arjun", "Mira", "Isha", "You"] as const)[id])}</b>{" "}
               <small className="text-muted">
-                {
-                  [
-                    "Senior engineer",
-                    "Product manager",
-                    "Reviewer",
-                    "Junior engineer",
-                  ][id]
-                }
+                {t(
+                  (
+                    [
+                      "Senior engineer",
+                      "Product manager",
+                      "Reviewer",
+                      "Junior engineer",
+                    ] as const
+                  )[id],
+                )}
               </small>
               <p className="text-muted whitespace-pre-line mt-1">{s}</p>
             </div>
           </motion.div>
         ))}
-        {busy && <span className="animate-pulse">Typing •••</span>}
+        {busy && <span className="animate-pulse">{t("Typing •••")}</span>}
       </div>
       <div className="mt-auto p-3">
         {suggest &&
@@ -117,9 +121,9 @@ export function ChatPanel({
               key={p}
               disabled={busy}
               className="text-left px-2 text-swe hover:underline"
-              onClick={() => send(p)}
+              onClick={() => send(t(p))}
             >
-              {p}
+              {t(p)}
             </button>
           ))}
         <form
@@ -134,13 +138,13 @@ export function ChatPanel({
         >
           <input
             className="border-none flex-1"
-            aria-label="Message"
-            placeholder={suggest ? "Ask Mira…" : "Ask Arjun…"}
+            aria-label={t("Message")}
+            placeholder={t(suggest ? "Ask Mira…" : "Ask Arjun…")}
             value={q}
             onChange={(e) => set(e.target.value)}
           />
           <button
-            aria-label="Send"
+            aria-label={t("Send")}
             disabled={busy}
             className="text-swe w-11"
           >

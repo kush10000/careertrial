@@ -1,12 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { Button } from '@/src/contracts/ui';
-import { useT } from '../i18n';
+import { useLocale, useT } from '../i18n';
 
 /** Full-screen vertical career intro. Captions always on, Skip from the first second,
- *  and a still card if the video fails to load. Files: /public/videos/{careerId}-intro.(mp4|vtt|jpg). */
+ *  and a still card if the video fails to load. Files: /public/videos/{careerId}-intro.(mp4|vtt|hi.vtt|jpg). */
 export function IntroVideo({ careerId, title, onDone }: { careerId: string; title: string; onDone: () => void }) {
   const t = useT();
+  const hi = useLocale() === 'hi';
   const [failed, setFailed] = useState(false);
   const base = `/videos/${careerId}-intro`;
   return (
@@ -27,7 +28,7 @@ export function IntroVideo({ careerId, title, onDone }: { careerId: string; titl
           onEnded={onDone}
           onError={() => setFailed(true)}
         >
-          <track kind="captions" src={`${base}.vtt`} srcLang="en" label="English" default />
+          <track kind="captions" src={`${base}${hi ? '.hi' : ''}.vtt`} srcLang={hi ? 'hi' : 'en'} label={hi ? 'हिन्दी' : 'English'} default />
         </video>
       )}
       <Button variant="secondary" className="absolute right-4 top-4" onClick={onDone}>

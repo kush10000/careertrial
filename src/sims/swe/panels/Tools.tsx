@@ -13,6 +13,7 @@ import deploys from "../data/deploys.json";
 import logs from "../data/logs.json";
 import data from "../data/metrics.json";
 import { timing, prefersReducedMotion } from "../ui";
+import { useTr } from "../i18n";
 function timestamp(t: number) {
   return [Math.floor(t / 60) % 24, t % 60]
     .map((n) => String(n).padStart(2, "0"))
@@ -27,6 +28,7 @@ export function MetricsChart({
   current: number;
   healthy?: boolean;
 }) {
+  const { t: tx } = useTr();
   const [draw, setDraw] = useState(true);
   const rows = Array.from({ length: 61 }, (_, i) => {
     const t = current - 60 + i;
@@ -41,8 +43,8 @@ export function MetricsChart({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <b>Order error rate</b>
-        <span className="text-xs text-muted">Last 60 min</span>
+        <b>{tx("Order error rate")}</b>
+        <span className="text-xs text-muted">{tx("Last 60 min")}</span>
       </div>
       <strong
         className={
@@ -85,7 +87,7 @@ export function MetricsChart({
                 />
               ))}
             <Line
-              name="Errors"
+              name={tx("Errors")}
               unit="%"
               type="monotone"
               dataKey="rate"
@@ -102,13 +104,13 @@ export function MetricsChart({
       <div className="text-xs text-muted flex gap-4">
         <span className="inline-flex items-center gap-1">
             <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ background: healthy ? "var(--success)" : "var(--danger)" }} />
-            Errors
+            {tx("Errors")}
           </span>
         <span className="inline-flex items-center gap-1">
             <span aria-hidden className="inline-block w-4 border-t-2 border-dashed border-warning" />
-            5% limit
+            {tx("5% limit")}
           </span>
-        {markers.length > 0 && <span>┆ Deploy</span>}
+        {markers.length > 0 && <span>┆ {tx("Deploy")}</span>}
       </div>
     </div>
   );
@@ -122,6 +124,7 @@ export function LogViewer({
   recovered: number | null;
   track: (s: string) => void;
 }) {
+  const { t: tx } = useTr();
   const entries = logs.filter(
     ([time]) =>
       time <= timestamp(current) &&
@@ -139,8 +142,8 @@ export function LogViewer({
     <>
       <div className="flex gap-2 mb-4">
         <input
-          placeholder="Search logs"
-          aria-label="Search logs"
+          placeholder={tx("Search logs")}
+          aria-label={tx("Search logs")}
           value={q}
           onChange={(e) => {
             set(e.target.value);
@@ -148,7 +151,7 @@ export function LogViewer({
           }}
         />
         <select
-          aria-label="Log level"
+          aria-label={tx("Log level")}
           value={level}
           onChange={(e) => {
             filter(e.target.value);
@@ -156,13 +159,15 @@ export function LogViewer({
           }}
         >
           {["All", "ERROR", "WARN", "INFO"].map((l) => (
-            <option key={l}>{l}</option>
+            <option key={l} value={l}>
+              {l === "All" ? tx("All") : l}
+            </option>
           ))}
         </select>
       </div>
       <div className="bg-slate-950 text-slate-100 rounded-[var(--radius)] p-3 font-mono text-sm">
         {!entries.length
-          ? "No recent logs."
+          ? tx("No recent logs.")
           : entries.map(
               ([t, l, m], i) =>
                 (level === "All" || l === level) &&
@@ -195,12 +200,13 @@ export function DeployList({
   current: number;
   track: (s: string) => void;
 }) {
+  const { t: tx, d: dx } = useTr();
   const visible = deploys.filter((d) => d.time <= timestamp(current));
   const [open, set] = useState(0);
   return (
     <>
       {!visible.length
-        ? "No recent deploys."
+        ? tx("No recent deploys.")
         : visible.map((d) => (
             <div key={d.id} className="border-b py-3">
               <button
@@ -212,7 +218,7 @@ export function DeployList({
                 }}
               >
                 <b>
-                  #{d.id} · {d.author}
+                  #{d.id} · {dx(d.author)}
                 </b>{" "}
                 <span className="float-right">{d.time}</span>
                 <br />

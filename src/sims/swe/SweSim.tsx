@@ -19,6 +19,7 @@ import type {
 } from "../../contracts";
 import { Badge, Button, Card, Toast, ProgressBar } from "./ui";
 import { prefersReducedMotion, timing } from "./ui";
+import { LocaleContext, tr, trData, type Text } from "./i18n";
 import { ChatPanel, Message } from "./panels/ChatPanel";
 import { DeployList, LogViewer, MetricsChart } from "./panels/Tools";
 import { CodeEditor, Pipeline, PullRequest, TestRunner } from "./panels/Work";
@@ -26,6 +27,7 @@ import { score, Actions } from "./scoring";
 import { pm, grade } from "./team";
 import { run, Run } from "./runner/worker";
 import { starter, candidate, handoffs, loadWeek, saveWeek, order, cases } from "./data/code";
+type Tool = "Tests" | "Logs" | "Metrics" | "Deploys";
 const blank: Actions = {
   wrong: 0,
   facts: [],
@@ -38,19 +40,25 @@ const blank: Actions = {
 };
 export default function SweSim(props: SimModuleProps) {
   return (
-    <SessionWorkspace
-      key={props.scenario.id + ":" + props.session.id}
-      {...props}
-    />
+    <LocaleContext value={props.locale}>
+      <SessionWorkspace
+        key={props.scenario.id + ":" + props.session.id}
+        {...props}
+      />
+    </LocaleContext>
   );
 }
 function SessionWorkspace({
   scenario,
   session,
+  locale,
   mentor,
   onComplete,
   onTelemetry,
 }: SimModuleProps) {
+  const t = (text: Text, vars?: Record<string, string | number>) =>
+    tr(locale, text, vars);
+  const friday = scenario.duration === "week" && session.id === "s4";
   const events = session.events,
     level = scenario.level;
   const handoff = handoffs[scenario.duration];
@@ -66,17 +74,19 @@ function SessionWorkspace({
   const [messages, chat] = useState<Message[]>([
     [
       0,
-      "Good morning! Today’s focus is " +
-        details.name.toLowerCase() +
-        ". I’m here if you need a hand.",
+      t("Good morning! Today’s focus is {name}. I’m here if you need a hand.", {
+        name: details.name.toLowerCase(),
+      }),
     ],
     [
       1,
-      incident
-        ? "Please keep an eye on checkout today. It’s our lunch rush."
-        : release
-          ? "Let’s get delivery estimates out to customers today."
-          : "Customers want to see estimated delivery time on the order page.",
+      t(
+        incident
+          ? "Please keep an eye on checkout today. It’s our lunch rush."
+          : release
+            ? "Let’s get delivery estimates out to customers today."
+            : "Customers want to see estimated delivery time on the order page.",
+      ),
     ],
   ]);
   const [tab, tool] = useState(incident ? "Metrics" : "Tests"),
@@ -87,7 +97,7 @@ function SessionWorkspace({
     [hint, hints] = useState(0),
     [feedback, tell] = useState(""),
     [line, pick] = useState(-1),
-    [code, edit] = useState(starter),
+    [code, edit] = useState(() => starter(locale)),
     [result, tests] = useState<Run>(),
     [text, write] = useState(""),
     [review, resolve] = useState<number[]>([]),
@@ -137,34 +147,34 @@ function SessionWorkspace({
     emit("started");
     if (first && scenario.duration === "week") {
       loadWeek();
-      if (session.label === "Monday") {
+      if (session.id === "s0") {
         Object.assign(handoff, { brief: "", feature: "", release: "" });
         saveWeek();
       }
     }
-    if (type === "code_review") edit(candidate(handoff.feature));
+    if (type === "code_review") edit(candidate(handoff.feature, locale));
     if (type === "code_task" && incident)
       say(
         0,
-        "Please recheck Tuesday’s estimate. Interrupt this if checkout needs help.",
+        t("Please recheck Tuesday’s estimate. Interrupt this if checkout needs help."),
       );
     if (type === "alert") {
       inspect([]);
       alert.current = start.current;
       say(
         0,
-        "Checkout is failing! Compare the first errors with recent releases.",
+        t("Checkout is failing! Compare the first errors with recent releases."),
       );
       tool("Metrics");
       notify(["Chat", "Logs", "Metrics", "Deploys"]);
     }
     if (type === "pm_message")
-      say(1, "What would you like to clarify before building this?");
+      say(1, t("What would you like to clarify before building this?"));
     if (type === "code_review")
-      say(2, "I left two comments on estimate.js. Please review both.");
+      say(2, t("I left two comments on estimate.js. Please review both."));
     if (type === "ci_fix") {
       notify(["Tests"]);
-      const source = candidate(handoff.feature);
+      const source = candidate(handoff.feature, locale);
       edit(source);
       wait(true);
       run(source).then((r) => {
@@ -184,7 +194,7 @@ function SessionWorkspace({
     }
     if (type === "code_task") {
       notify(["Tests"]);
-      edit((incident && handoff.feature) || starter);
+      edit((incident && handoff.feature) || starter(locale));
       tool("Tests");
       tests(undefined);
     }
@@ -200,13 +210,13 @@ function SessionWorkspace({
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (tick >= 2 && incident && type === "code_task" && !busy) {
-      finish("Paused estimate testing for the checkout alert.");
+      finish(t("Paused estimate testing for the checkout alert."));
       return;
     }
     if (tick === 1 && !first && !wrap && index === 1 && level > 1 && !incident)
       say(
         0,
-        "Quick interruption — support needs a progress update before we finish.",
+        t("Quick interruption — support needs a progress update before we finish."),
       );
     if (
       stage === 4 &&
@@ -277,7 +287,7 @@ function SessionWorkspace({
     wait(true);
     try {
       if (type === "pm_message") {
-        const r = await pm(q);
+        const r = await pm(q, locale);
         say(1, r.reply);
         const facts = Array.from(new Set([...a.facts, ...r.ids]));
         update({ ...a, facts });
@@ -285,7 +295,7 @@ function SessionWorkspace({
       } else
         say(0, await mentor.ask(q, { scenarioId: scenario.id, eventId: e.id }));
     } catch {
-      say(0, "Try opening a hint.");
+      say(0, t("Try opening a hint."));
     } finally {
       wait(false);
     }
@@ -315,31 +325,31 @@ function SessionWorkspace({
   const current = 540 + offset + tick, // 9:00 + minutes from session start
     minutes = String(current % 60).padStart(2, "0");
   const emergency = ["alert", "incident_decision"].includes(type);
-  const tabs =
+  const tabs: Tool[] =
     level === 2 ? ["Tests"] : ["Tests", "Logs", "Metrics", "Deploys"];
   const tools = (
     <Card>
       <nav className="flex justify-around border-b px-1">
-        {tabs.map((t) => {
+        {tabs.map((name) => {
           const Icon = {
             Metrics: Activity,
             Tests: FlaskConical,
             Logs: Terminal,
             Deploys: GitBranch,
-          }[t]!;
+          }[name]!;
           return (
             <button
-              key={t}
-              onClick={() => select(t)}
+              key={name}
+              onClick={() => select(name)}
               className={
                 "flex min-h-11 items-center gap-1 text-sm font-semibold py-3 border-b-2 " +
-                (tab === t
+                (tab === name
                   ? "border-swe text-swe"
                   : "border-transparent text-muted")
               }
             >
               <Icon size={14} />
-              {t}
+              {t(name)}
             </button>
           );
         })}
@@ -352,9 +362,11 @@ function SessionWorkspace({
       >
         {stage === 4 && tab === "Metrics" && (
           <Toast>
-            {a.watched
-              ? "Sample checked. Return to Code to promote."
-              : "Canary at 10%. Waiting for a new sample…"}
+            {t(
+              a.watched
+                ? "Sample checked. Return to Code to promote."
+                : "Canary at 10%. Waiting for a new sample…",
+            )}
           </Toast>
         )}
         {tab === "Metrics" ? (
@@ -373,9 +385,9 @@ function SessionWorkspace({
       </motion.div>
     </Card>
   );
-  const next = (label: string, note: string, disabled = false) => (
+  const next = (label: Text, note: string, disabled = false) => (
     <Button disabled={busy || disabled} onClick={() => finish(note)}>
-      {label}
+      {t(label)}
       <ArrowRight size={16} />
     </Button>
   );
@@ -385,12 +397,16 @@ function SessionWorkspace({
         return (
           <>
             <div className="bg-swe-soft rounded-[var(--radius)] px-5 py-4 space-y-3">
-              <Badge>09:30 AM · Standup</Badge>
+              <Badge>{t("09:30 AM · Standup")}</Badge>
               <h2 className="font-bold text-2xl">{scenario.title}</h2>
-              <p>You’re ChaiCart’s junior engineer. {details.brief}</p>
+              <p>
+                {t("You’re ChaiCart’s junior engineer. {brief}", {
+                  brief: details.brief,
+                })}
+              </p>
               {level === 1 && (
                 <video
-                  aria-label="A day at ChaiCart"
+                  aria-label={t("A day at ChaiCart")}
                   className="h-64 mx-auto rounded-[var(--radius)]"
                   controls
                   muted
@@ -399,7 +415,7 @@ function SessionWorkspace({
                 />
               )}
             </div>
-            <h3 className="font-semibold">Today’s plan</h3>
+            <h3 className="font-semibold">{t("Today’s plan")}</h3>
             {events.slice(1, -1).map((x, i) => (
               <div className="flex gap-3 items-center" key={x.id}>
                 <span className="bg-sunken rounded-full w-8 h-8 grid place-items-center font-semibold">
@@ -408,7 +424,7 @@ function SessionWorkspace({
                 {String(x.payload.name)}
               </div>
             ))}
-            {next("Start shift", "Joined standup.")}{" "}
+            {next("Start shift", t("Joined standup."))}{" "}
           </>
         );
       case "spot_bug":
@@ -416,7 +432,9 @@ function SessionWorkspace({
           <>
             {(tick >= 1 || line !== -1) && (
               <Toast>
-                Support just called. A ₹10 coupon made a ₹100 order cost ₹110.
+                {t(
+                  "Support just called. A ₹10 coupon made a ₹100 order cost ₹110.",
+                )}
               </Toast>
             )}
             <div className="bg-slate-950 text-white rounded-[var(--radius)] overflow-auto">
@@ -431,15 +449,17 @@ function SessionWorkspace({
                       pick(i);
                       if (i !== 10) update({ ...a, wrong: a.wrong + 1 });
                       tell(
-                        i === 10
-                          ? "Exactly. Subtract the discount to lower the total."
-                          : i === 6
-                            ? "Price times quantity is the subtotal."
-                            : i === 7
-                              ? "Delivery is a fee, so adding it is correct."
-                              : i === 9
-                                ? "This checks for a coupon without changing the bill."
-                                : "This line does not change the bill amount.",
+                        t(
+                          i === 10
+                            ? "Exactly. Subtract the discount to lower the total."
+                            : i === 6
+                              ? "Price times quantity is the subtotal."
+                              : i === 7
+                                ? "Delivery is a fee, so adding it is correct."
+                                : i === 9
+                                  ? "This checks for a coupon without changing the bill."
+                                  : "This line does not change the bill amount.",
+                        ),
                       );
                     }}
                     className={
@@ -463,9 +483,9 @@ function SessionWorkspace({
             {line === 10 &&
               next(
                 "Continue",
-                "Found the discount bug after " +
-                  a.wrong +
-                  " incorrect selections.",
+                t("Found the discount bug after {n} incorrect selections.", {
+                  n: a.wrong,
+                }),
               )}
           </>
         );
@@ -473,16 +493,20 @@ function SessionWorkspace({
         return (
           <>
             <Toast>
-              “Customers want to see estimated delivery time on the order page.”
+              “
+              {t(
+                "Customers want to see estimated delivery time on the order page.",
+              )}
+              ”
             </Toast>
-            <b>{a.facts.length} of 4 requirements found</b>
+            <b>{t("{n} of 4 requirements found", { n: a.facts.length })}</b>
             <ProgressBar value={a.facts.length * 25} />
             <Button variant="outline" onClick={() => select("Chat")}>
-              Open chat
+              {t("Open chat")}
             </Button>{" "}
             {next(
               "Save brief",
-              "Clarified " + a.facts.length + " delivery requirements.",
+              t("Clarified {n} delivery requirements.", { n: a.facts.length }),
               !a.facts.length,
             )}
           </>
@@ -503,12 +527,15 @@ function SessionWorkspace({
               />
             )}
             {type === "code_task" && handoff.brief && (
-              <Toast>Mira’s brief · {handoff.brief}</Toast>
+              <Toast>
+                {t("Mira’s brief")} · {handoff.brief}
+              </Toast>
             )}
             {type === "ci_fix" && handoff.feature && (
               <Toast>
-                Your estimate is below the new fallback. Check what happens when
-                the result is zero.
+                {t(
+                  "Your estimate is below the new fallback. Check what happens when the result is zero.",
+                )}
               </Toast>
             )}
             <b>estimate.js</b>
@@ -528,19 +555,23 @@ function SessionWorkspace({
             />
             <div className="sticky bottom-0 bg-raised py-1 z-10 flex gap-2 flex-wrap">
               <Button disabled={busy} onClick={check}>
-                {busy ? "Running…" : "Run tests"}
+                {t(busy ? "Running…" : "Run tests")}
               </Button>
               {a.passes === cases.length &&
-                next("Continue", "Passed all delivery estimate tests.")}
+                next("Continue", t("Passed all delivery estimate tests."))}
               {incident &&
                 next(
                   "Pause for incident",
-                  "Paused estimate testing for the checkout alert.",
+                  t("Paused estimate testing for the checkout alert."),
                 )}
             </div>
             {result && (
               <p>
-                {a.passes} of {cases.length} passed. {result.error}
+                {t("{n} of {total} passed.", {
+                  n: a.passes,
+                  total: cases.length,
+                })}{" "}
+                {result.error && trData(locale, result.error)}
               </p>
             )}
           </>
@@ -549,28 +580,29 @@ function SessionWorkspace({
         return (
           <>
             <Toast>
-              Open Metrics, filter the logs and expand a deploy to compare its
-              changes.
+              {t(
+                "Open Metrics, filter the logs and expand a deploy to compare its changes.",
+              )}
             </Toast>
-            {["Metrics", "Logs", "Deploys"].map((t) => (
+            {(["Metrics", "Logs", "Deploys"] as const).map((name) => (
               <button
-                key={t}
+                key={name}
                 className="flex items-center gap-3 w-full border rounded-[var(--radius)] p-3"
-                onClick={() => select(t)}
+                onClick={() => select(name)}
               >
                 <CheckCircle2
                   className={
-                    seen.includes(t) ? "text-success" : "text-muted"
+                    seen.includes(name) ? "text-success" : "text-muted"
                   }
                 />
-                Inspect {t}
+                {t("Inspect {tab}", { tab: t(name) })}
                 <ArrowRight className="ml-auto" size={16} />
               </button>
             ))}
             {next(
               "Identify the cause",
-              "Inspected incident evidence.",
-              !["Metrics", "Logs", "Deploys"].every((t) => seen.includes(t)),
+              t("Inspected incident evidence."),
+              !["Metrics", "Logs", "Deploys"].every((name) => seen.includes(name)),
             )}
           </>
         );
@@ -578,16 +610,16 @@ function SessionWorkspace({
         return (
           <>
             <label className="block">
-              Which deploy caused the spike?{" "}
+              {t("Which deploy caused the spike?")}{" "}
               <select
-                aria-label="Cause"
+                aria-label={t("Cause")}
                 value={a.deploy}
                 onChange={(ev) => {
                   track(ev.target.value);
                   update({ ...a, deploy: +ev.target.value });
                 }}
               >
-                <option value="0">Choose</option>
+                <option value="0">{t("Choose")}</option>
                 {[481, 482, 483].map((n) => (
                   <option key={n} value={n}>
                     #{n}
@@ -595,7 +627,7 @@ function SessionWorkspace({
                 ))}
               </select>
             </label>
-            {["Rollback", "Hotfix"].map((s) => (
+            {(["Rollback", "Hotfix"] as const).map((s) => (
               <Button
                 key={s}
                 variant={a.fix === s ? undefined : "outline"}
@@ -604,7 +636,7 @@ function SessionWorkspace({
                   update({ ...a, fix: s });
                 }}
               >
-                {s}
+                {t(s)}
               </Button>
             ))}
             <div>
@@ -614,21 +646,25 @@ function SessionWorkspace({
                   if (a.deploy !== 482) {
                     track("wrong deploy");
                     tell(
-                      "That change did not affect payment waits. Check the diffs again.",
+                      t("That change did not affect payment waits. Check the diffs again."),
                     );
                     return;
                   }
                   recover(current);
                   say(
                     0,
-                    "Payment wait restored to 5000 ms. Errors are below 5% again.",
+                    t("Payment wait restored to 5000 ms. Errors are below 5% again."),
                   );
                   finish(
-                    "Found #482 and applied a " + a.fix.toLowerCase() + ".",
+                    t(
+                      a.fix === "Rollback"
+                        ? "Found #482 and applied a rollback."
+                        : "Found #482 and applied a hotfix.",
+                    ),
                   );
                 }}
               >
-                Apply fix
+                {t("Apply fix")}
               </Button>
             </div>
           </>
@@ -636,12 +672,18 @@ function SessionWorkspace({
       case "team_update":
         return (
           <>
-            <Toast>{a.fix} applied · #482 · Errors below 5%</Toast>
+            <Toast>
+              {t("{fix} applied · #482 · Errors below 5%", {
+                fix: trData(locale, a.fix),
+              })}
+            </Toast>
             <textarea
-              aria-label="Team update"
+              aria-label={t("Team update")}
               className="w-full"
               rows={5}
-              placeholder={"What broke?\nWhat did you do?\nWhat happens next?"}
+              placeholder={t(
+                "What broke?\nWhat did you do?\nWhat happens next?",
+              )}
               value={text}
               onChange={(ev) => write(ev.target.value)}
             />
@@ -655,13 +697,13 @@ function SessionWorkspace({
               }
               onClick={async () => {
                 wait(true);
-                const g = await grade(text, a.fix);
+                const g = await grade(text, a.fix, locale);
                 say(3, text);
                 wait(false);
                 finish(g.note, { ...a, grade: g.score });
               }}
             >
-              Send three lines
+              {t("Send three lines")}
             </Button>
           </>
         );
@@ -677,7 +719,7 @@ function SessionWorkspace({
             />
             {next(
               "Check CI",
-              "Responded to both review comments.",
+              t("Responded to both review comments."),
               review.length < 2,
             )}
           </>
@@ -689,7 +731,7 @@ function SessionWorkspace({
             {handoff.release && (
               <details>
                 <summary className="cursor-pointer py-3">
-                  Release candidate · estimate.js
+                  {t("Release candidate")} · estimate.js
                 </summary>
                 <pre className="overflow-auto text-sm">{handoff.release}</pre>
               </details>
@@ -702,7 +744,7 @@ function SessionWorkspace({
                   step(4);
                 }}
               >
-                Deploy to 10%
+                {t("Deploy to 10%")}
               </Button>
             ) : stage === 4 ? (
               <>
@@ -713,14 +755,16 @@ function SessionWorkspace({
                     if (sample < 0) watch(tick);
                   }}
                 >
-                  {a.watched
-                    ? "Metrics checked"
-                    : sample >= 0 && pane === "Tools"
-                      ? "Watching for new data…"
-                      : "Watch metrics"}
+                  {t(
+                    a.watched
+                      ? "Metrics checked"
+                      : sample >= 0 && pane === "Tools"
+                        ? "Watching for new data…"
+                        : "Watch metrics",
+                  )}
                 </Button>
                 <label className="block">
-                  Rollout · {percent}%
+                  {t("Rollout · {n}%", { n: percent })}
                   <input
                     className="block w-full"
                     type="range"
@@ -742,16 +786,17 @@ function SessionWorkspace({
                     track("promote");
                   }}
                 >
-                  Promote to 100%
+                  {t("Promote to 100%")}
                 </Button>
               </>
             ) : (
               next(
                 "Finish deployment",
-                "Promoted to everyone " +
-                  (a.watched
-                    ? "after checking metrics."
-                    : "without checking metrics."),
+                t(
+                  a.watched
+                    ? "Promoted to everyone after checking metrics."
+                    : "Promoted to everyone without checking metrics.",
+                ),
               )
             )}
           </>
@@ -762,19 +807,19 @@ function SessionWorkspace({
             {results.current.map((r) => (
               <Toast key={r.eventId}>{r.note}</Toast>
             ))}
-            {session.label === "Friday" && (
+            {friday && (
               <textarea
-                aria-label="Friday retrospective"
+                aria-label={t("Friday retrospective")}
                 className="w-full"
-                placeholder="Retro · What would you do differently?"
+                placeholder={t("Retro · What would you do differently?")}
                 value={text}
                 onChange={(ev) => write(ev.target.value)}
               />
             )}
             {next(
               "Finish day",
-              text || "Signed off.",
-              session.label === "Friday" && !text.trim(),
+              text || t("Signed off."),
+              friday && !text.trim(),
             )}
           </>
         );
@@ -792,7 +837,7 @@ function SessionWorkspace({
               {current >= 720 ? "PM" : "AM"}
             </span>
             <span>
-              Step {index + 1} of {events.length}
+              {t("Step {n} of {total}", { n: index + 1, total: events.length })}
             </span>
           </div>
           <ProgressBar value={((index + 1) * 100) / events.length} />
@@ -812,27 +857,27 @@ function SessionWorkspace({
             className="flex gap-3 p-4 bg-danger-soft text-danger border border-danger rounded-[var(--radius)] font-bold"
           >
             <TriangleAlert />
-            2:14 PM · Orders failing: error rate 32%
+            {t("2:14 PM · Orders failing: error rate 32%")}
           </motion.div>
         )}
         {level > 1 && (
-          <nav aria-label="Workspace" className="lg:hidden flex gap-2 overflow-x-auto">
-            {["Chat", "Code", ...tabs.slice(0, 2)].map((t) => {
-              const on = pane === t || (pane === "Tools" && tab === t);
+          <nav aria-label={t("Workspace")} className="lg:hidden flex gap-2 overflow-x-auto">
+            {(["Chat", "Code", ...tabs.slice(0, 2)] as const).map((name) => {
+              const on = pane === name || (pane === "Tools" && tab === name);
               return (
                 <button
-                  key={t}
+                  key={name}
                   aria-current={on ? "page" : undefined}
                   className={
                     "relative min-h-11 shrink-0 rounded-full border-2 border-swe px-4 font-semibold " +
                     (on ? "bg-swe text-on-accent" : "text-swe")
                   }
-                  onClick={() => select(t)}
+                  onClick={() => select(name)}
                 >
-                  {t}
-                  {dots.includes(t) && (
+                  {t(name)}
+                  {dots.includes(name) && (
                     <span className="ml-1.5 inline-block size-2 rounded-full bg-danger align-middle">
-                      <span className="sr-only"> (new)</span>
+                      <span className="sr-only"> {t("(new)")}</span>
                     </span>
                   )}
                 </button>
@@ -864,9 +909,9 @@ function SessionWorkspace({
           >
             <Card>
               <div className="flex justify-between p-4 items-center border-b">
-                <b>Task brief</b>
+                <b>{t("Task brief")}</b>
                 <Badge>
-                  {first ? "Standup" : wrap ? "Wrap-up" : "In progress"}
+                  {t(first ? "Standup" : wrap ? "Wrap-up" : "In progress")}
                 </Badge>
               </div>
               <div className="p-5 space-y-4">
@@ -874,7 +919,7 @@ function SessionWorkspace({
                   <>
                     <h2 className="text-xl font-bold">{p.name}</h2>
                     <div className="rounded-[var(--radius)] bg-swe-soft p-3">
-                      <b className="text-xs text-swe">30-second brief</b>
+                      <b className="text-xs text-swe">{t("30-second brief")}</b>
                       <p>{p.brief}</p>
                     </div>
                   </>
@@ -890,7 +935,7 @@ function SessionWorkspace({
                       }}
                     >
                       <Lightbulb size={16} />
-                      Hint {hint}/3
+                      {t("Hint {n}/3", { n: hint })}
                     </Button>
                     {hint > 0 && <Toast>{e.mentorHints?.[hint - 1]}</Toast>}
                   </>
