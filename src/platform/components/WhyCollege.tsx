@@ -4,17 +4,19 @@ import { useState } from 'react';
 import type { WhyCollegeLink } from '@/src/contracts';
 import { Card, motion } from '@/src/contracts/ui';
 import { Icon } from './Icon';
-import { useT } from '../i18n';
+import { useLocale, useT } from '../i18n';
+import { skillName } from '../content';
 
 function FlipCard({ link, accent }: { link: WhyCollegeLink; accent: string }) {
   const [flipped, setFlipped] = useState(false);
   const reduce = useReducedMotion();
   const t = useT();
+  const skill = skillName(link.skill, useLocale());
   const front = (
     <>
       <p className="text-sm text-muted">{t('why.task')}</p>
       <p className="text-xl font-bold capitalize" style={{ color: accent }}>
-        {link.skill.replace(/-/g, ' ')}
+        {skill}
       </p>
     </>
   );
@@ -43,7 +45,7 @@ function FlipCard({ link, accent }: { link: WhyCollegeLink; accent: string }) {
     <button
       onClick={() => setFlipped((f) => !f)}
       aria-pressed={flipped}
-      aria-label={`${link.skill}: ${flipped ? link.subject : t('why.tap')}`}
+      aria-label={`${skill}: ${flipped ? link.subject : t('why.tap')}`}
       className="relative h-40 w-full text-left [perspective:1000px]"
     >
       <m.div

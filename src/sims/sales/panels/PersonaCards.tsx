@@ -2,29 +2,32 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { Card } from '@/sims/sales/ui/kit';
 import { duration } from '@/sims/sales/ui/kit';
+import { useTr } from '../i18n';
 import { personaIds, personas } from '../personas';
 import type { PersonaId } from '../types';
 import { Avatar } from '../ui/Avatar';
 
 export function PersonaCard({ id, found = [] }: { id: PersonaId; found?: string[] }) {
+  const { t, d } = useTr();
   const p = personas[id];
+  const shop = d(p.shop);
   return (
     <Card>
       <div className="flex items-center gap-3">
         <Avatar id={id} size={64} />
         <div>
-          <h3 className="text-lg font-bold">{p.name}</h3>
-          <p className="text-sm text-muted">{`${p.shop[0].toUpperCase()}${p.shop.slice(1)}, ${p.city}`}</p>
+          <h3 className="text-lg font-bold">{d(p.name)}</h3>
+          <p className="text-sm text-muted">{`${shop[0].toUpperCase()}${shop.slice(1)}, ${d(p.city)}`}</p>
         </div>
       </div>
-      <h4 className="mt-4 text-sm font-semibold">What we know</h4>
+      <h4 className="mt-4 text-sm font-semibold">{t('What we know')}</h4>
       <ul className="mt-1 space-y-1 text-sm text-muted">
         {p.known.map((k) => (
-          <li key={k}>{k}</li>
+          <li key={k}>{d(k)}</li>
         ))}
       </ul>
-      <h4 className="mt-4 text-sm font-semibold">What you found out</h4>
-      {found.length === 0 && <p className="mt-1 text-sm text-muted">Nothing yet. You learn this by asking.</p>}
+      <h4 className="mt-4 text-sm font-semibold">{t('What you found out')}</h4>
+      {found.length === 0 && <p className="mt-1 text-sm text-muted">{t('Nothing yet. You learn this by asking.')}</p>}
       <ul className="mt-1 space-y-1 text-sm" aria-live="polite">
         <AnimatePresence>
           {p.facts
@@ -37,7 +40,7 @@ export function PersonaCard({ id, found = [] }: { id: PersonaId; found?: string[
                 transition={{ duration: duration.base }}
                 className="rounded-[var(--radius)] bg-accent-soft px-3 py-2 text-accent"
               >
-                {f.label}
+                {d(f.label)}
               </motion.li>
             ))}
         </AnimatePresence>

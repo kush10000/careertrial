@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import type { CareerModule } from '@/src/contracts';
+import type { CareerModule, Locale } from '@/src/contracts';
 import { Card } from '@/src/contracts/ui';
 import { useDB } from '@/src/platform/hooks';
 import { allModules } from '@/src/platform/registry';
@@ -12,7 +12,7 @@ import { callLlm } from '@/src/platform/llm';
 import { Quadrant, type QuadPoint } from '@/src/platform/components/Quadrant';
 import { CountUp } from '@/src/platform/components/CountUp';
 import { Icon } from '@/src/platform/components/Icon';
-import { careerAccent } from '@/src/platform/content';
+import { careerAccent, careerName, skillName } from '@/src/platform/content';
 import { useLocale, useT } from '@/src/platform/i18n';
 
 const REFLECTION_SYSTEM = `You write a reflection for a school student (Class 8–12) who just tried
@@ -30,7 +30,7 @@ function hashOf(s: string): string {
   return String(h);
 }
 
-function careerData(db: DB, mod: CareerModule) {
+function careerData(db: DB, mod: CareerModule, locale: Locale) {
   const runs = [...finishedRuns(db, mod.careerId).values()].sort((a, b) => a.level - b.level || a.startedAt - b.startedAt);
   const tasks = runs.flatMap((r) => r.tasks.map((t) => ({ run: r, task: t })));
   const scores = tasks.map((x) => x.task.score);
@@ -38,15 +38,15 @@ function careerData(db: DB, mod: CareerModule) {
   const skills = [...new Set(tasks.flatMap((x) => x.task.skills))];
   const why = new Map<string, { skill: string; subject: string; where: string; note: string }>();
   for (const r of runs) {
-    const s = findScenario(r.scenarioId)?.scenario;
+    const s = findScenario(r.scenarioId, locale)?.scenario;
     s?.whyCollege.forEach((w) => skills.includes(w.skill) && !why.has(w.subject + w.where) && why.set(w.subject + w.where, w)); // one entry per subject
   }
   const hints = tasks.reduce((n, x) => n + taskHints(db, x.run, x.task), 0);
   return { runs, tasks, skills, why: [...why.values()], avgScore: avg(scores), avgFeeling: avg(feelings), hints };
 }
 
-function sessionLabel(r: Run) {
-  const s = findScenario(r.scenarioId)?.scenario;
+function sessionLabel(r: Run, locale: Locale) {
+  const s = findScenario(r.scenarioId, locale)?.scenario;
   const sess = s?.sessions.find((x) => x.id === r.sessionId);
   return { short: `L${r.level}${s && s.sessions.length > 1 ? `·${(s.sessions.indexOf(sess!) ?? 0) + 1}` : ''}`, title: s?.title ?? r.scenarioId, sessLabel: sess?.label ?? '' };
 }
@@ -54,6 +54,7 @@ function sessionLabel(r: Run) {
 export default function ReportPage() {
   const db = useDB();
   const t = useT();
+  const locale = useLocale();
   const tried = allModules.filter((m) => db.runs.some((r) => r.careerId === m.careerId && r.finishedAt));
   const [tab, setTab] = useState<string | null>(null);
   const current = tried.find((m) => m.careerId === tab) ?? tried[0];
@@ -82,7 +83,7 @@ export default function ReportPage() {
                   className="min-h-11 shrink-0 rounded-full border-2 px-4 font-semibold"
                   style={{ borderColor: careerAccent(m.careerId), background: on ? careerAccent(m.careerId) : 'transparent', color: on ? 'var(--text-on-accent)' : careerAccent(m.careerId) }}
                 >
-                  {m.displayName}
+                  {careerName(m, locale)}
                 </button>
               );
             })}
@@ -98,7 +99,7 @@ function CareerReport({ db, mod }: { db: DB; mod: CareerModule }) {
   const t = useT();
   const locale = useLocale();
   const accent = careerAccent(mod.careerId);
-  const d = useMemo(() => careerData(db, mod), [db, mod]);
+  const d = useMemo(() => careerData(db, mod, locale), [db, mod, locale]);
   const [summary, setSummary] = useState<{ summary: string; questions: string[] } | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
 
@@ -108,12 +109,12 @@ function CareerReport({ db, mod }: { db: DB; mod: CareerModule }) {
         career: mod.displayName,
         sessions: d.runs.map((r) => ({
           level: r.level,
-          scenario: sessionLabel(r).title,
+          scenario: sessionLabel(r, locale).title,
           feeling: r.feeling ? { rating1to5: r.feeling.rating, word: r.feeling.word ?? null } : null,
           tasks: r.tasks.map((x) => ({ skills: x.skills, outcome: x.outcome, score: x.score, hintsUsed: taskHints(db, r, x), whatTheyDid: x.note ?? '' })),
         })),
       }),
-    [d, db, mod],
+    [d, db, mod, locale],
   );
 
   useEffect(() => {
@@ -161,7 +162,7 @@ function CareerReport({ db, mod }: { db: DB; mod: CareerModule }) {
     ...d.runs
       .filter((r) => r.feeling)
       .map((r) => {
-        const l = sessionLabel(r);
+        const l = sessionLabel(r, locale);
         const sc = avg(r.tasks.map((x) => x.score));
         return { id: `${r.scenarioId}::${r.sessionId}`, label: l.short, score: sc, feeling: r.feeling!.rating, detail: `${l.title}${l.sessLabel ? ` (${l.sessLabel})` : ''}: ${Math.round(sc)} / ${r.feeling!.rating}` };
       }),
@@ -213,7 +214,7 @@ function CareerReport({ db, mod }: { db: DB; mod: CareerModule }) {
         <h2 className="text-lg font-bold">{t('report.tasks')}</h2>
         <ul className="flex flex-col gap-2">
           {d.runs.map((r) => {
-            const l = sessionLabel(r);
+            const l = sessionLabel(r, locale);
             return (
               <li key={`${r.scenarioId}::${r.sessionId}`}>
                 <Card className="flex flex-col gap-1">
@@ -243,7 +244,7 @@ function CareerReport({ db, mod }: { db: DB; mod: CareerModule }) {
         <ul className="flex flex-wrap gap-2">
           {d.skills.map((s) => (
             <li key={s} className="rounded-full border border-line bg-raised px-3 py-1 text-sm capitalize">
-              {s.replace(/-/g, ' ')}
+              {skillName(s, locale)}
             </li>
           ))}
         </ul>

@@ -1,6 +1,9 @@
 {
   "app.name": "CareerTrial",
   "app.promise": "किसी नौकरी का एक असली दिन आज़माएँ। इसका आपके लिए क्या मतलब है, यह आप तय करें।",
+  "nav.main": "मुख्य मेन्यू",
+  "player.clock": "सिमुलेशन में समय: {time}",
+  "mentor.typing": "लिख रहे हैं",
   "nav.home": "होम",
   "nav.careers": "करियर",
   "nav.report": "रिपोर्ट",
@@ -79,6 +82,8 @@
   "done.backMap": "मैप पर वापस",
   "done.nextLevel": "लेवल {n} पर जाएँ",
   "done.weekNext": "अगला दिन कल खुलेगा",
+  "done.replayNextDay": "अगला दिन खेलें",
+  "player.crashed": "इस सिमुलेशन में कुछ गड़बड़ हुई। वापस जाकर फिर कोशिश करें।",
   "badge.earned": "बैज मिला",
   "badge.firstSession": "पहली शिफ़्ट पूरी",
   "badge.firstSwe": "पहला प्रोडक्शन फ़िक्स",

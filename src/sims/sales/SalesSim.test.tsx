@@ -68,7 +68,7 @@ it('reports "abandoned" once when the student leaves early', async () => {
 });
 
 it('has valid scenarios: unique ids, known events, one wrap-up at the end', () => {
-  const ids = salesModule.scenarios.flatMap((s) => s.sessions.flatMap((x) => x.events.map((e) => `${s.id}/${e.id}`)));
+  const ids = salesModule.scenarios.flatMap((s) => s.sessions.flatMap((x) => x.events.map((e) => `${s.id}/${s.locale}/${e.id}`)));
   expect(new Set(ids).size).toBe(ids.length);
   for (const s of salesModule.scenarios) {
     expect(s.sessions).toHaveLength(s.duration === 'week' ? 5 : 1);

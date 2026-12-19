@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { TaskResult } from '@/contracts';
+import type { Locale, TaskResult } from '@/contracts';
+import { tr, trData, type Text } from './i18n';
 import { LlmUnavailable, type LlmClient } from './llm';
 import type { EndReason, Line, Persona } from './types';
 import type { CallState } from './call/rules';
@@ -36,16 +37,19 @@ export async function scoreCall(args: {
   lines: Line[];
   state: CallState;
   persona: Persona;
+  locale?: Locale;
   llm: LlmClient;
   signal?: AbortSignal;
 }): Promise<Scorecard> {
-  const { lines, state, persona, llm, signal } = args;
+  const { lines, state, persona, locale = 'en', llm, signal } = args;
+  const t = (text: Text, vars?: Record<string, string | number>) => tr(locale, text, vars);
+  const who = { name: trData(locale, persona.firstName), goal: trData(locale, persona.goal.text) };
   const spoke = lines.some((l) => l.speaker === 'rep');
-  let read = callHeuristics(lines, state, persona);
+  let read = callHeuristics(lines, state, persona, t);
   if (spoke) {
     try {
       read = await llm.json(
-        { system: callPrompt(persona), messages: [{ role: 'user', content: asTranscript(lines, persona) }] },
+        { system: callPrompt(persona) + whyIn(locale), messages: [{ role: 'user', content: asTranscript(lines, persona) }] },
         callSchema,
         { signal, timeoutMs: 20_000 },
       );
@@ -57,39 +61,39 @@ export async function scoreCall(args: {
   const facts = state.factsFound.length;
   const questions = Math.min(10, state.openQuestions * 5);
   const rows: RubricRow[] = [
-    { id: 'opening', label: 'Clear opening', max: 15, points: clamp(read.opening.points, spoke ? 15 : 0), why: read.opening.why },
+    { id: 'opening', label: t('Clear opening'), max: 15, points: clamp(read.opening.points, spoke ? 15 : 0), why: read.opening.why },
     {
       id: 'discovery',
-      label: 'Questions and problems found',
+      label: t('Questions and problems found'),
       max: 30,
       points: Math.min(20, facts * 10) + questions,
-      why: `You found ${facts} of ${persona.facts.length} problems with ${plural(state.openQuestions, 'open question')}.`,
+      why: t(state.openQuestions === 1 ? 'You found {n} of {total} problems with 1 open question.' : 'You found {n} of {total} problems with {q} open questions.', { n: facts, total: persona.facts.length, q: state.openQuestions }),
     },
     {
       id: 'listening',
-      label: 'Linked the app to their problem',
+      label: t('Linked the app to their problem'),
       max: 20,
       points: clamp(read.listening.points, facts ? 20 : 5),
-      why: facts ? read.listening.why : 'Find a problem first, then connect the app to it.',
+      why: facts ? read.listening.why : t('Find a problem first, then connect the app to it.'),
     },
     {
       id: 'objection',
-      label: 'Handled the objection',
+      label: t('Handled the objection'),
       max: 20,
       points: state.objectionRaised ? clamp(read.objection.points, state.objectionAnswered ? 20 : 10) : 0,
-      why: state.objectionRaised ? read.objection.why : 'The call ended before the objection came up.',
+      why: state.objectionRaised ? read.objection.why : t('The call ended before the objection came up.'),
     },
     {
       id: 'close',
-      label: 'Asked for the next step',
+      label: t('Asked for the next step'),
       max: 15,
       points: (state.askedForGoal ? 7 : 0) + (state.ended === 'goal' ? 8 : 0),
       why:
         state.ended === 'goal'
-          ? `${persona.firstName} agreed to ${persona.goal.text}.`
+          ? t('{name} agreed to {goal}.', who)
           : state.askedForGoal
-            ? `You asked for ${persona.goal.text}, but ${persona.firstName} wasn’t ready yet.`
-            : `Next time, ask for ${persona.goal.text}.`,
+            ? t('You asked for {goal}, but {name} wasn’t ready yet.', who)
+            : t('Next time, ask for {goal}.', who),
     },
   ];
   const score = total(rows);
@@ -97,23 +101,29 @@ export async function scoreCall(args: {
     rows,
     score,
     outcome: state.ended === 'goal' ? 'success' : score >= 40 ? 'partial' : 'fail',
-    note: callNote(state, persona),
+    note: callNote(state, persona, locale),
   };
 }
 
 /** Written by code from counted facts, so the note in the report is always true. */
-export function callNote(state: CallState, persona: Persona): string {
-  const found = `Found ${state.factsFound.length} of ${persona.facts.length} problems on the call with ${persona.firstName}`;
-  const endings: Record<EndReason, string> = {
-    goal: `and got a yes to ${persona.goal.text}.`,
-    customer_hung_up: 'before the customer hung up.',
-    student_hung_up: 'and ended the call without a next step.',
-    time_up: 'before time ran out.',
+export function callNote(state: CallState, persona: Persona, locale: Locale = 'en'): string {
+  const endings: Record<EndReason, Text> = {
+    goal: 'Found {n} of {total} problems on the call with {name} and got a yes to {goal}.',
+    customer_hung_up: 'Found {n} of {total} problems on the call with {name} before the customer hung up.',
+    student_hung_up: 'Found {n} of {total} problems on the call with {name} and ended the call without a next step.',
+    time_up: 'Found {n} of {total} problems on the call with {name} before time ran out.',
   };
-  return `${found} ${endings[state.ended ?? 'student_hung_up']}`;
+  return tr(locale, endings[state.ended ?? 'student_hung_up'], {
+    n: state.factsFound.length,
+    total: persona.facts.length,
+    name: trData(locale, persona.firstName),
+    goal: trData(locale, persona.goal.text),
+  });
 }
 
-function callHeuristics(lines: Line[], state: CallState, persona: Persona): z.infer<typeof callSchema> {
+type T = (text: Text, vars?: Record<string, string | number>) => string;
+
+function callHeuristics(lines: Line[], state: CallState, persona: Persona, t: T): z.infer<typeof callSchema> {
   const rep = lines.filter((l) => l.speaker === 'rep').map((l) => l.text);
   const start = rep.slice(0, 2).map((t) => readSignals(t, persona));
   const introduced = start.some((s) => s.introduced);
@@ -126,16 +136,16 @@ function callHeuristics(lines: Line[], state: CallState, persona: Persona): z.in
       points: (introduced ? 8 : 0) + (reason ? 7 : 0),
       why:
         introduced && reason
-          ? 'You said who you are and why you called.'
-          : 'Start with your name, your company and why you are calling.',
+          ? t('You said who you are and why you called.')
+          : t('Start with your name, your company and why you are calling.'),
     },
     listening: {
       points: linked >= 2 ? 20 : linked === 1 ? 13 : 0,
-      why: linked ? 'You connected the app to something they told you.' : 'Use their own problem when you describe the app.',
+      why: linked ? t('You connected the app to something they told you.') : t('Use their own problem when you describe the app.'),
     },
     objection: {
       points: state.objectionAnswered ? 20 : 6,
-      why: state.objectionAnswered ? 'You stayed calm and gave a reason.' : 'Answer the worry with one specific reason.',
+      why: state.objectionAnswered ? t('You stayed calm and gave a reason.') : t('Answer the worry with one specific reason.'),
     },
   };
 }
@@ -181,16 +191,18 @@ export async function scoreMessage(args: {
   text: string;
   persona: Persona;
   previous?: string;
+  locale?: Locale;
   llm: LlmClient;
   signal?: AbortSignal;
 }): Promise<MessageScore> {
-  const { text, persona, previous, llm, signal } = args;
+  const { text, persona, previous, locale = 'en', llm, signal } = args;
+  const t: T = (key, vars) => tr(locale, key, vars);
   const words = countWords(text);
   let read: z.infer<typeof messageSchema>;
   try {
     read = await llm.json(
       {
-        system: messagePrompt(persona, previous),
+        system: messagePrompt(persona, previous) + whyIn(locale),
         messages: [{ role: 'user', content: `<message>\n${text}\n</message>` }],
       },
       messageSchema,
@@ -198,21 +210,21 @@ export async function scoreMessage(args: {
     );
   } catch (error) {
     if (!(error instanceof LlmUnavailable)) throw error;
-    read = messageHeuristics(text, persona);
+    read = messageHeuristics(text, persona, locale);
   }
   // A message with almost nothing in it can't earn marks for being short.
   const short = words < 6 ? 0 : words <= 45 ? 20 : words <= 70 ? 12 : 4;
   const rows: RubricRow[] = [
-    { id: 'personal', label: 'Personal to the shop', max: 30, points: clamp(read.personal.points, 30), why: read.personal.why },
-    { id: 'value', label: 'Clear value', max: 30, points: clamp(read.value.points, 30), why: read.value.why },
+    { id: 'personal', label: t('Personal to the shop'), max: 30, points: clamp(read.personal.points, 30), why: read.personal.why },
+    { id: 'value', label: t('Clear value'), max: 30, points: clamp(read.value.points, 30), why: read.value.why },
     {
       id: 'short',
-      label: 'Short',
+      label: t('Short'),
       max: 20,
       points: short,
-      why: words < 6 ? 'Too little to understand.' : words <= 45 ? `${words} words, easy to read.` : `${words} words. Aim for 45 or fewer.`,
+      why: words < 6 ? t('Too little to understand.') : words <= 45 ? t('{n} words, easy to read.', { n: words }) : t('{n} words. Aim for 45 or fewer.', { n: words }),
     },
-    { id: 'ask', label: 'Clear ask', max: 20, points: clamp(read.ask.points, 20), why: read.ask.why },
+    { id: 'ask', label: t('Clear ask'), max: 20, points: clamp(read.ask.points, 20), why: read.ask.why },
   ];
   const score = total(rows);
   const band = bandFor(score);
@@ -228,25 +240,31 @@ const SHOP_WORDS: Record<Persona['id'], RegExp> = {
   vikram: /\b(supermarket|store|staff|team|counters?|hyderabad|software)\b|सुपरमार्केट|स्टाफ|हैदराबाद/i,
 };
 
-function messageHeuristics(text: string, persona: Persona): z.infer<typeof messageSchema> {
-  const named = new RegExp(`${persona.firstName}|${persona.name.split(' ')[1]}`, 'i').test(text);
+function messageHeuristics(text: string, persona: Persona, locale: Locale): z.infer<typeof messageSchema> {
+  const t: T = (key, vars) => tr(locale, key, vars);
+  const shopName = trData(locale, persona.shop);
+  // A student may write the name in either script, whatever language the app is in. NFC folds the two ways of typing फ़.
+  const names = [persona.name, trData('hi', persona.name)].flatMap((n) => n.normalize('NFC').toLowerCase().split(' '));
+  const written = text.normalize('NFC').toLowerCase();
+  const named = names.some((n) => written.includes(n));
   const shop = SHOP_WORDS[persona.id].test(text);
   const value = VALUE.test(text);
   const ask = ASK.test(text);
   return {
     personal: {
       points: (named ? 12 : 0) + (shop ? 18 : 0),
-      why: shop ? `You mentioned something real about the ${persona.shop}.` : `Mention one thing you know about this ${persona.shop}.`,
+      why: shop ? t('You mentioned something real about the {shop}.', { shop: shopName }) : t('Mention one thing you know about this {shop}.', { shop: shopName }),
     },
-    value: { points: value ? 26 : 5, why: value ? 'You said how the app helps.' : 'Say one clear way the app helps them.' },
-    ask: { points: ask ? 18 : 0, why: ask ? 'You asked for something small and clear.' : 'End with one small question.' },
-    replyInterested: persona.message.interested,
-    replyUnsure: persona.message.unsure,
+    value: { points: value ? 26 : 5, why: value ? t('You said how the app helps.') : t('Say one clear way the app helps them.') },
+    ask: { points: ask ? 18 : 0, why: ask ? t('You asked for something small and clear.') : t('End with one small question.') },
+    replyInterested: trData(locale, persona.message.interested),
+    replyUnsure: trData(locale, persona.message.unsure),
   };
 }
 
 const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** The marking rules stay in English; only what the student reads changes language. */
+const whyIn = (locale: Locale) => (locale === 'hi' ? '\n\nWrite every "why" in simple, polite Hindi in Devanagari, addressing the student as आप.' : '');
 
 function messagePrompt(persona: Persona, previous?: string): string {
   return `You grade a first sales message written by a school student to ${persona.name}, who runs a ${persona.shop} in ${persona.city}. They sell Dukaan Khata, a billing and stock app at ₹299 a month. The student knows only: ${persona.known.join('; ')}.

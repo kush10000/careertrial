@@ -1,6 +1,6 @@
 // Platform-owned copy keyed by career: Level 1 glossary and "future of this job" scenarios.
 // A career with no entry here simply skips these cards, so new careers need no platform change.
-import type { CareerId, Locale } from '@/src/contracts';
+import type { CareerId, CareerModule, Locale } from '@/src/contracts';
 
 type L<T> = Record<Locale, T>;
 
@@ -34,6 +34,41 @@ export const GLOSSARY: Partial<Record<CareerId, L<{ word: string; meaning: strin
     ],
   },
 };
+
+/** Career names in Hindi. The contract keeps one English name per module, so the translation lives here. */
+const CAREER_HI: Partial<Record<CareerId, { name: string; tagline: string }>> = {
+  swe: { name: 'सॉफ़्टवेयर इंजीनियर', tagline: 'फ़ीचर बनाना, प्रोडक्शन ठीक करना, डिप्लॉय करना' },
+  sales: { name: 'सेल्स प्रतिनिधि', tagline: 'लोगों को समझना, असली कॉल करना, हाँ पाना' },
+};
+export const careerName = (m: CareerModule, locale: Locale) => (locale === 'hi' && CAREER_HI[m.careerId]?.name) || m.displayName;
+export const careerTagline = (m: CareerModule, locale: Locale) => (locale === 'hi' && CAREER_HI[m.careerId]?.tagline) || m.tagline;
+
+const SKILL_HI: Record<string, string> = {
+  'attention-to-detail': 'बारीकी पर ध्यान',
+  'ci-cd': 'CI/CD',
+  'code-reading': 'कोड पढ़ना',
+  'code-review': 'कोड रिव्यू',
+  coding: 'कोडिंग',
+  communication: 'अपनी बात साफ़ कहना',
+  debugging: 'डिबगिंग',
+  empathy: 'दूसरों की बात समझना',
+  judgement: 'सही फ़ैसला लेना',
+  listening: 'ध्यान से सुनना',
+  'objection-handling': 'आपत्ति सँभालना',
+  personalisation: 'हर ग्राहक के हिसाब से लिखना',
+  persuasion: 'सहमत करना',
+  pipeline: 'ग्राहकों का हिसाब रखना',
+  'product-knowledge': 'प्रोडक्ट की जानकारी',
+  questioning: 'सवाल पूछना',
+  requirements: 'ज़रूरतें समझना',
+  'systems-thinking': 'पूरे सिस्टम को समझना',
+  testing: 'टेस्टिंग',
+  writing: 'लिखना',
+};
+export function skillName(skill: string, locale: Locale): string {
+  if (locale === 'hi' && SKILL_HI[skill]) return SKILL_HI[skill];
+  return skill === 'ci-cd' ? 'CI/CD' : skill.replace(/-/g, ' ');
+}
 
 export interface FutureScenario {
   label: string;

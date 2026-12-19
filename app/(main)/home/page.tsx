@@ -6,7 +6,7 @@ import { getModule } from '@/src/platform/registry';
 import { levelInfos, totalXp } from '@/src/platform/game';
 import { XpBar } from '@/src/platform/components/XpBar';
 import { Icon } from '@/src/platform/components/Icon';
-import { FUTURE, careerAccent, careerSoft } from '@/src/platform/content';
+import { FUTURE, careerAccent, careerName, careerSoft, careerTagline } from '@/src/platform/content';
 import { useLocale, useT } from '@/src/platform/i18n';
 
 export default function HomePage() {
@@ -31,9 +31,9 @@ export default function HomePage() {
             <Card key={mod.careerId} className="flex flex-col gap-3 border-l-8" style={{ borderLeftColor: accent }}>
               <div>
                 <p className="font-bold" style={{ color: accent }}>
-                  {mod.displayName}
+                  {careerName(mod, locale)}
                 </p>
-                <p className="text-sm text-muted">{mod.tagline}</p>
+                <p className="text-sm text-muted">{careerTagline(mod, locale)}</p>
               </div>
               {current ? (
                 <Link
@@ -64,7 +64,7 @@ export default function HomePage() {
             <Card key={mod.careerId} className="flex flex-col gap-3">
               <p className="flex items-center gap-2 font-bold" style={{ color: careerAccent(mod.careerId) }}>
                 <Icon name="sparkle" size={18} />
-                {mod.displayName} · 2035
+                {careerName(mod, locale)} · 2035
               </p>
               <ul className="flex flex-col gap-2">
                 {items.map((f) => (

@@ -7,8 +7,8 @@ import { allModules, getModule } from '@/src/platform/registry';
 import { levelInfos, totalXp } from '@/src/platform/game';
 import { LevelMap } from '@/src/platform/components/LevelMap';
 import { XpBar } from '@/src/platform/components/XpBar';
-import { careerAccent } from '@/src/platform/content';
-import { useT } from '@/src/platform/i18n';
+import { careerAccent, careerName, careerTagline } from '@/src/platform/content';
+import { useLocale, useT } from '@/src/platform/i18n';
 
 export default function CareerMapPage() {
   return (
@@ -22,6 +22,7 @@ function CareerMap() {
   const { careerId } = useParams<{ careerId: string }>();
   const db = useDB();
   const t = useT();
+  const locale = useLocale();
   const mod = getModule(careerId);
   const levels = useMemo(() => (mod ? levelInfos(db, mod) : []), [db, mod]);
   const xp = totalXp(db);
@@ -51,16 +52,16 @@ function CareerMap() {
                 color: active ? 'var(--text-on-accent)' : careerAccent(m.careerId),
               }}
             >
-              {m.displayName}
+              {careerName(m, locale)}
             </Link>
           );
         })}
       </nav>
       <header>
         <h2 className="text-2xl font-bold" style={{ color: accent }}>
-          {mod.displayName}
+          {careerName(mod, locale)}
         </h2>
-        <p className="text-muted">{mod.tagline}</p>
+        <p className="text-muted">{careerTagline(mod, locale)}</p>
       </header>
       <LevelMap levels={levels} accent={accent} />
     </main>

@@ -8,7 +8,7 @@ import { allModules } from '@/src/platform/registry';
 import { store, type ClassLevel } from '@/src/platform/store';
 import { translate } from '@/src/platform/i18n';
 import { Icon } from '@/src/platform/components/Icon';
-import { careerAccent } from '@/src/platform/content';
+import { careerAccent, careerName, careerTagline } from '@/src/platform/content';
 
 const TOTAL = 4;
 
@@ -111,9 +111,9 @@ export default function Onboarding() {
             }}
           >
             <span className="block font-bold" style={{ color: careerAccent(mod.careerId) }}>
-              {mod.displayName}
+              {careerName(mod, locale)}
             </span>
-            <span className="block text-base text-muted">{mod.tagline}</span>
+            <span className="block text-base text-muted">{careerTagline(mod, locale)}</span>
           </Option>
         );
       })}

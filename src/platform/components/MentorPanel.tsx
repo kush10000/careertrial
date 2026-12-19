@@ -36,8 +36,9 @@ function Avatar({ accent }: { accent: string }) {
 }
 
 function TypingDots() {
+  const t = useT();
   return (
-    <span className="inline-flex gap-1" aria-label="Typing">
+    <span className="inline-flex gap-1" aria-label={t('mentor.typing')}>
       {[0, 1, 2].map((i) => (
         <span key={i} className="h-2 w-2 animate-bounce rounded-full bg-muted" style={{ animationDelay: `${i * 150}ms` }} />
       ))}

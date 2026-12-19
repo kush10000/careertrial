@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SimModuleProps, TaskResult, TelemetryEvent } from '@/contracts';
 import { ProgressBar, Toast } from '@/sims/sales/ui/kit';
 import { salesEvents, type SalesEvent } from './events';
+import { LocaleContext, tr } from './i18n';
 import { createLlmClient } from './llm';
 import type { PanelProps, PanelResult, Threads } from './panel';
 import { VoiceCall } from './panels/CallScreen';
@@ -118,22 +119,24 @@ export function SalesSim({ scenario, session, locale, mentor, onTelemetry, onCom
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-4 text-ink lg:px-8">
-      <header className="mb-5">
-        <div className="mb-2 flex items-baseline justify-between text-sm text-muted">
-          <span>{`${session.label} · ${simTime(current.atMinute)}`}</span>
-          <span>{`${index + 1} of ${events.length}`}</span>
+    <LocaleContext value={locale}>
+      <div className="mx-auto w-full max-w-6xl px-4 py-4 text-ink lg:px-8">
+        <header className="mb-5">
+          <div className="mb-2 flex items-baseline justify-between text-sm text-muted">
+            <span>{`${session.label} · ${simTime(current.atMinute)}`}</span>
+            <span>{tr(locale, '{n} of {total}', { n: index + 1, total: events.length })}</span>
+          </div>
+          <ProgressBar value={index} max={events.length - 1} label={tr(locale, 'Progress through the day')} />
+        </header>
+        <div ref={stage} tabIndex={-1} key={current.id} className="outline-none">
+          <Panel event={current} {...panel} />
+          {current.type !== 'voice_call' && !!current.mentorHints?.length && (
+            <Mentor hints={current.mentorHints} scenarioId={scenario.id} eventId={current.id} mentor={mentor} onHint={hintUsed} />
+          )}
         </div>
-        <ProgressBar value={index} max={events.length - 1} label="Progress through the day" />
-      </header>
-      <div ref={stage} tabIndex={-1} key={current.id} className="outline-none">
-        <Panel event={current} {...panel} />
-        {current.type !== 'voice_call' && !!current.mentorHints?.length && (
-          <Mentor hints={current.mentorHints} scenarioId={scenario.id} eventId={current.id} mentor={mentor} onHint={hintUsed} />
-        )}
+        {toast && <Toast onClose={closeToast}>{toast}</Toast>}
       </div>
-      {toast && <Toast onClose={closeToast}>{toast}</Toast>}
-    </div>
+    </LocaleContext>
   );
 }
 

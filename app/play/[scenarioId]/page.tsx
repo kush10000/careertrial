@@ -1,7 +1,7 @@
 'use client';
 import { AnimatePresence, motion as m, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Scenario, SessionResult, TelemetryEvent } from '@/src/contracts';
 import { Badge, Button, Card, Celebrate, Toast, motion } from '@/src/contracts/ui';
@@ -18,7 +18,7 @@ import { findScenario, allModules } from '@/src/platform/registry';
 import { BADGES, finishedRuns, levelInfos, newBadges, runXp, startOfTomorrow } from '@/src/platform/game';
 import { createMentor } from '@/src/platform/mentor';
 import { store } from '@/src/platform/store';
-import { GLOSSARY, careerAccent, careerSoft } from '@/src/platform/content';
+import { GLOSSARY, careerAccent, careerName, careerSoft } from '@/src/platform/content';
 import { useLocale, useT, type StringKey } from '@/src/platform/i18n';
 
 type Phase = 'loading' | 'blocked' | 'video' | 'intro' | 'title' | 'playing' | 'feeling' | 'why' | 'done';
@@ -39,7 +39,11 @@ function Player() {
   const t = useT();
   const locale = useLocale();
   const reduce = useReducedMotion();
-  const found = useMemo(() => findScenario(scenarioId), [scenarioId]);
+  const found = useMemo(() => findScenario(scenarioId, locale), [scenarioId, locale]);
+  // A finished week can be replayed day by day: ?replay=1&day=2 is its third day.
+  const search = useSearchParams();
+  const replay = search.has('replay');
+  const replayDay = Number(search.get('day')) || 0;
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [blockedMsg, setBlockedMsg] = useState<StringKey>('player.notFound');
@@ -68,7 +72,6 @@ function Player() {
     }
     const db = store.snapshot();
     const info = levelInfos(db, found.module).find((l) => l.scenario.id === found.scenario.id);
-    const replay = new URLSearchParams(window.location.search).has('replay');
     let block: StringKey | null = null;
     let idx = 0;
     if (!info) {
@@ -78,7 +81,7 @@ function Player() {
     else if (info.status === 'current') {
       idx = info.nextSessionIndex ?? 0;
       if (info.nextUnlockAt > Date.now() && !replay) block = 'player.waitDay';
-    }
+    } else if (replay) idx = Math.min(Math.max(0, replayDay), found.scenario.sessions.length - 1);
     setResult(null);
     setEarned([]);
     setEventId(null);
@@ -98,7 +101,7 @@ function Player() {
         .catch(() => setPhase('intro'));
     } else setPhase('intro');
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [found]);
+  }, [found, replay, replayDay]);
 
   const onTelemetry = useCallback(
     (e: TelemetryEvent) => {
@@ -197,7 +200,7 @@ function Player() {
 
   return (
     <div className="min-h-dvh" lang={locale}>
-      {phase === 'video' && <IntroVideo careerId={scenario.careerId} title={mod.displayName} onDone={() => setPhase('intro')} />}
+      {phase === 'video' && <IntroVideo careerId={scenario.careerId} title={careerName(mod, locale)} onDone={() => setPhase('intro')} />}
 
       {phase === 'intro' && (
         <main className="mx-auto flex min-h-dvh max-w-xl flex-col gap-5 p-4">
@@ -205,7 +208,7 @@ function Player() {
             <Link href={mapHref} aria-label={t('common.back')} className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-sunken">
               <Icon name="back" />
             </Link>
-            <Badge tone={scenario.careerId === 'sales' ? 'sales' : scenario.careerId === 'swe' ? 'swe' : 'neutral'}>{mod.displayName}</Badge>
+            <Badge tone={scenario.careerId === 'sales' ? 'sales' : scenario.careerId === 'swe' ? 'swe' : 'neutral'}>{careerName(mod, locale)}</Badge>
             <span className="text-sm text-muted">
               {t('map.level', { n: scenario.level })} · {session.label}
             </span>
@@ -291,7 +294,7 @@ function Player() {
             <ModuleBoundary
               fallback={
                 <p role="alert" className="p-6 text-danger">
-                  Something went wrong in this simulation. Go back and try again.
+                  {t('player.crashed')}
                 </p>
               }
             >
@@ -338,7 +341,7 @@ function Player() {
         </main>
       )}
 
-      {phase === 'done' && <Done scenarioId={scenario.id} sessionId={session.id} accent={accent} mapHref={mapHref} />}
+      {phase === 'done' && <Done scenarioId={scenario.id} sessionId={session.id} accent={accent} mapHref={mapHref} nextReplayDay={replay && sessionIdx + 1 < scenario.sessions.length ? sessionIdx + 1 : null} />}
 
       {phase === 'done' && earned.length > 0 && <Celebrate burstKey={toastIdx} />}
       <Toast open={phase === 'done' && toastIdx < earned.length} tone="xp" onClose={() => setToastIdx((i) => i + 1)}>
@@ -372,7 +375,7 @@ function Player() {
   );
 }
 
-function Done({ scenarioId, sessionId, accent, mapHref }: { scenarioId: string; sessionId: string; accent: string; mapHref: string }) {
+function Done({ scenarioId, sessionId, accent, mapHref, nextReplayDay }: { scenarioId: string; sessionId: string; accent: string; mapHref: string; nextReplayDay: number | null }) {
   const t = useT();
   const db = store.snapshot();
   const run = [...db.runs].reverse().find((r) => r.scenarioId === scenarioId && r.sessionId === sessionId && r.finishedAt);
@@ -392,6 +395,15 @@ function Done({ scenarioId, sessionId, accent, mapHref }: { scenarioId: string; 
       <p className="text-3xl font-bold text-xp">{t('done.xp', { n: xp })}</p>
       {moreThisWeek && <p className="text-muted">{t('done.weekNext')}</p>}
       <div className="flex w-full flex-col gap-2">
+        {!moreThisWeek && nextReplayDay !== null && (
+          <Link
+            href={`/play/${scenarioId}?replay=1&day=${nextReplayDay}`}
+            className="flex min-h-12 items-center justify-center rounded-[var(--radius)] font-semibold text-on-accent"
+            style={{ background: accent }}
+          >
+            {t('done.replayNextDay')}
+          </Link>
+        )}
         {!moreThisWeek && next && next.scenario.id !== scenarioId && (
           <Link
             href={`/play/${next.scenario.id}`}

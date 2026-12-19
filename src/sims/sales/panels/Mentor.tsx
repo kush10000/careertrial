@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import type { MentorApi } from '@/contracts';
 import { Button, Card } from '@/sims/sales/ui/kit';
+import { useTr } from '../i18n';
 
 /** Hints open one at a time. The question box goes to the platform's mentor. */
 export function Mentor({ hints, scenarioId, eventId, mentor, onHint }: {
@@ -11,6 +12,7 @@ export function Mentor({ hints, scenarioId, eventId, mentor, onHint }: {
   mentor: MentorApi;
   onHint(): void;
 }) {
+  const { t } = useTr();
   const [shown, setShown] = useState(0);
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function Mentor({ hints, scenarioId, eventId, mentor, onHint }: {
     try {
       setAnswer(await mentor.ask(question.trim(), { scenarioId, eventId }));
     } catch {
-      setAnswer('I can’t answer right now. Try a hint instead.');
+      setAnswer(t('I can’t answer right now. Try a hint instead.'));
     }
     setBusy(false);
     setQuestion('');
@@ -32,7 +34,7 @@ export function Mentor({ hints, scenarioId, eventId, mentor, onHint }: {
   return (
     <Card className="mt-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Your mentor</h2>
+        <h2 className="font-semibold">{t('Your mentor')}</h2>
         {shown < hints.length && (
           <Button
             variant="secondary"
@@ -41,7 +43,7 @@ export function Mentor({ hints, scenarioId, eventId, mentor, onHint }: {
               onHint();
             }}
           >
-            {shown ? 'Another hint' : 'Give me a hint'}
+            {t(shown ? 'Another hint' : 'Give me a hint')}
           </Button>
         )}
       </div>
@@ -58,12 +60,12 @@ export function Mentor({ hints, scenarioId, eventId, mentor, onHint }: {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={300}
-          aria-label="Ask your mentor"
-          placeholder="Ask a question"
+          aria-label={t('Ask your mentor')}
+          placeholder={t('Ask a question')}
           className="min-h-11 min-w-0 flex-1 rounded-[var(--radius)] border border-line px-4 text-base focus-visible:outline-2 focus-visible:outline-brand"
         />
         <Button type="submit" variant="ghost" disabled={busy || !question.trim()}>
-          {busy ? 'Asking…' : 'Ask'}
+          {t(busy ? 'Asking…' : 'Ask')}
         </Button>
       </form>
     </Card>

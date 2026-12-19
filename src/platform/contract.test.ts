@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import swe from '@/sims/swe';
 import sales from '@/sims/sales';
-import type { CareerModule } from '@/contracts';
+import type { CareerModule, Scenario } from '@/contracts';
 
 const modules: CareerModule[] = [swe, sales];
 
@@ -21,7 +21,7 @@ describe.each(modules.map((m) => [m.careerId, m] as const))('%s module', (_id, m
   });
 
   for (const s of mod.scenarios) {
-    describe(s.id, () => {
+    describe(`${s.id} (${s.locale})`, () => {
       it('matches its module and has a valid shape', () => {
         expect(s.careerId).toBe(mod.careerId);
         expect(s.level).toBeGreaterThanOrEqual(1);
@@ -51,7 +51,17 @@ describe.each(modules.map((m) => [m.careerId, m] as const))('%s module', (_id, m
   }
 });
 
-it('scenario ids are unique across all modules', () => {
-  const ids = modules.flatMap((m) => m.scenarios.map((s) => s.id));
+it('scenario ids are unique per language across all modules', () => {
+  const ids = modules.flatMap((m) => m.scenarios.map((s) => `${s.id}/${s.locale}`));
   expect(new Set(ids).size).toBe(ids.length);
+});
+
+it('a translated scenario has the same sessions and events, so progress carries over', () => {
+  const shape = (s: Scenario) => s.sessions.map((x) => [x.id, x.events.map((e) => [e.id, e.type, e.atMinute, e.skills])]);
+  for (const m of modules)
+    for (const hi of m.scenarios.filter((s) => s.locale === 'hi')) {
+      const en = m.scenarios.find((s) => s.id === hi.id && s.locale === 'en')!;
+      expect(shape(hi)).toEqual(shape(en));
+      expect([hi.level, hi.duration]).toEqual([en.level, en.duration]);
+    }
 });

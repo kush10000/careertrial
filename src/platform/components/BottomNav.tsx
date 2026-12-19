@@ -15,7 +15,7 @@ export function BottomNav() {
   const path = usePathname();
   const t = useT();
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-raised pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-raised pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex max-w-2xl justify-around">
         {items.map((it) => {
           const active = path === it.href || path.startsWith(it.href + '/');

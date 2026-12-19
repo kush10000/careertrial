@@ -4,6 +4,7 @@ import type { Locale } from '@/contracts';
 import { Badge, Button, Card } from '@/sims/sales/ui/kit';
 import { CALL_LIMIT_SEC, CallController, type CallSnapshot } from '../call/controller';
 import { clock, phaseLabel, problemText, whisper } from '../call/copy';
+import { useTr } from '../i18n';
 import type { PanelProps } from '../panel';
 import { personas } from '../personas';
 import { scoreCall, type Scorecard as ScorecardData } from '../scoring';
@@ -19,7 +20,9 @@ const WHISPER_GAP_SEC = 60;
 
 export function VoiceCall({ event, locale, llm, moveActual, onAction, onHint, onDone }: PanelProps<'voice_call'>) {
   const { personaId, goal, plan } = event.payload;
+  const { t, d } = useTr();
   const persona = personas[personaId];
+  const name = d(persona.firstName);
   const [language, setLanguage] = useState<Locale>(locale);
   const [call, setCall] = useState<CallController | null>(null);
   const [starting, setStarting] = useState(false);
@@ -48,7 +51,7 @@ export function VoiceCall({ event, locale, llm, moveActual, onAction, onHint, on
     setEnded({ snapshot, card: null });
     const signal = leaving.current.signal;
     try {
-      const card = await scoreCall({ lines: snapshot.lines, state: snapshot.state, persona, llm, signal });
+      const card = await scoreCall({ lines: snapshot.lines, state: snapshot.state, persona, locale, llm, signal });
       if (signal.aborted) return;
       setEnded({ snapshot, card });
       // The transcript is text only. Audio is never kept anywhere.
@@ -66,10 +69,10 @@ export function VoiceCall({ event, locale, llm, moveActual, onAction, onHint, on
     }
   }
 
-  if (call) return <LiveCall call={call} persona={persona} locale={language} goal={goal} plan={plan} onHint={onHint} onEnded={finish} />;
+  if (call) return <LiveCall call={call} persona={persona} callLanguage={language} goal={goal} plan={plan} onHint={onHint} onEnded={finish} />;
 
   if (ended) {
-    if (!ended.card) return <p role="status" className="py-20 text-center text-lg text-muted">Looking at how the call went…</p>;
+    if (!ended.card) return <p role="status" className="py-20 text-center text-lg text-muted">{t('Looking at how the call went…')}</p>;
     const { card, snapshot } = ended;
     return (
       <Scorecard
@@ -90,12 +93,12 @@ export function VoiceCall({ event, locale, llm, moveActual, onAction, onHint, on
 
   return (
     <section>
-      <h2 className="text-2xl font-bold">Get ready to call {persona.firstName}</h2>
-      <p className="mt-1 text-muted">{goal}.</p>
+      <h2 className="text-2xl font-bold">{t('Get ready to call {name}', { name })}</h2>
+      <p className="mt-1 text-muted">{t('{goal}.', { goal })}</p>
       <div className="mt-5 grid gap-5 md:grid-cols-2">
         <PersonaCard id={personaId} />
         <Card>
-          <h3 className="font-semibold">Your call plan</h3>
+          <h3 className="font-semibold">{t('Your call plan')}</h3>
           <ol className="mt-3 space-y-2">
             {plan.map((step, i) => (
               <li key={step} className="flex gap-3">
@@ -105,7 +108,7 @@ export function VoiceCall({ event, locale, llm, moveActual, onAction, onHint, on
             ))}
           </ol>
           <fieldset className="mt-6">
-            <legend className="text-sm font-semibold">Language for this call</legend>
+            <legend className="text-sm font-semibold">{t('Language for this call')}</legend>
             <div className="mt-2 inline-flex rounded-full bg-tile p-1">
               {(['en', 'hi'] as const).map((l) => (
                 <label key={l} className="cursor-pointer">
@@ -118,11 +121,10 @@ export function VoiceCall({ event, locale, llm, moveActual, onAction, onHint, on
             </div>
           </fieldset>
           <p className="mt-6 text-sm text-muted">
-            Your browser will ask to use the microphone, so {persona.firstName} can hear you. It is on only while you press the button. Your
-            voice is turned into text and never saved. You can also type.
+            {t('Your browser will ask to use the microphone, so {name} can hear you. It is on only while you press the button. Your voice is turned into text and never saved. You can also type.', { name })}
           </p>
           <Button className="mt-5 w-full" disabled={starting} onClick={() => void dial()}>
-            Call {persona.firstName}
+            {t('Call {name}', { name })}
           </Button>
         </Card>
       </div>
@@ -134,15 +136,16 @@ const moods: Record<CallSnapshot['phase'], AvatarMood> = {
   ringing: 'ringing', listening: 'listening', thinking: 'thinking', speaking: 'speaking', ended: 'still',
 };
 
-function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
+function LiveCall({ call, persona, callLanguage, goal, plan, onHint, onEnded }: {
   call: CallController;
   persona: Persona;
-  locale: Locale;
+  callLanguage: Locale;
   goal: string;
   plan: string[];
   onHint(): void;
   onEnded(snapshot: CallSnapshot): void;
 }) {
+  const { locale, t, d } = useTr();
   const s = useSyncExternalStore(call.subscribe, call.getSnapshot, call.getSnapshot);
   const pressedAt = useRef(0);
   const log = useRef<HTMLDivElement>(null);
@@ -163,10 +166,10 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
       const { state } = call.getSnapshot();
       if (Date.now() - lastWhisper.current < WHISPER_GAP_SEC * 1000) return;
       lastWhisper.current = Date.now();
-      setHint(whisper(state, persona));
+      setHint(whisper(state, persona, locale));
     }, STUCK_SEC * 1000);
     return () => clearTimeout(id);
-  }, [waiting, call, persona]);
+  }, [waiting, call, persona, locale]);
 
   const canTalk = (s.phase === 'listening' || s.phase === 'speaking') && !s.state.ended;
   const toggle = () => {
@@ -184,25 +187,26 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
     setHint(null);
   };
 
-  const label = phaseLabel(s.phase, persona, locale, clock(s.seconds));
-  const hold = s.recording ? 'Let go, or tap, to send' : s.phase === 'speaking' ? 'Tap to interrupt' : 'Hold to talk, or tap once';
+  const label = phaseLabel(s.phase, persona, callLanguage, clock(s.seconds));
+  const hold = t(s.recording ? 'Let go, or tap, to send' : s.phase === 'speaking' ? 'Tap to interrupt' : 'Hold to talk, or tap once');
+  const count = { n: s.state.factsFound.length, total: persona.facts.length };
 
   const notes = (
     <>
-      <p className="font-semibold">Goal</p>
+      <p className="font-semibold">{t('Goal')}</p>
       <p className="text-muted">{goal}</p>
       <p className="mt-2">
-        Problems found: <strong>{s.state.factsFound.length}</strong> of {persona.facts.length}
+        {t('Problems found: {n} of {total}', count)}
       </p>
       {persona.facts
         .filter((f) => s.state.factsFound.includes(f.id))
         .map((f) => (
           <p key={f.id} className="mt-1 rounded-[var(--radius)] bg-accent-soft px-2.5 py-1.5 text-accent">
-            {f.label}
+            {d(f.label)}
           </p>
         ))}
       <details className="mt-3" open>
-        <summary className="cursor-pointer font-semibold">Call plan</summary>
+        <summary className="cursor-pointer font-semibold">{t('Call plan')}</summary>
         <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
           {plan.map((p) => (
             <li key={p}>{p}</li>
@@ -213,14 +217,14 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
   );
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-canvas" role="dialog" aria-modal="true" aria-label={`Call with ${persona.name}`}>
+    <div className="fixed inset-0 z-40 flex flex-col bg-canvas" role="dialog" aria-modal="true" aria-label={t('Call with {name}', { name: d(persona.name) })}>
       <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
         <div>
-          <p className="font-semibold">{persona.name}</p>
-          <p className="text-sm text-muted first-letter:uppercase">{`${persona.shop}, ${persona.city}`}</p>
+          <p className="font-semibold">{d(persona.name)}</p>
+          <p className="text-sm text-muted first-letter:uppercase">{`${d(persona.shop)}, ${d(persona.city)}`}</p>
         </div>
         <div className="flex items-center gap-3">
-          {s.scripted && <Badge tone="warn"><span className="max-sm:hidden">Practice customer,&nbsp;</span>AI is off</Badge>}
+          {s.scripted && <Badge tone="warn"><span className="max-sm:hidden">{t('Practice customer,')}&nbsp;</span>{t('AI is off')}</Badge>}
           <span className="whitespace-nowrap text-lg tabular-nums">
             {clock(s.seconds)}
             <span className="text-sm text-muted max-sm:hidden"> / {clock(CALL_LIMIT_SEC)}</span>
@@ -245,23 +249,23 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
           <Card className="hidden w-full p-4 text-sm md:block">{notes}</Card>
           <details className="w-full rounded-[var(--radius)] border border-line p-3 text-sm md:hidden">
             <summary className="cursor-pointer font-semibold">
-              Goal and plan · {s.state.factsFound.length} of {persona.facts.length} problems found
+              {t('Goal and plan · {n} of {total} problems found', count)}
             </summary>
             <div className="mt-2 max-h-48 overflow-y-auto">{notes}</div>
           </details>
         </aside>
 
-        <div ref={log} role="log" aria-label="Live transcript" tabIndex={0} className="min-h-0 space-y-3 overflow-y-auto rounded-[var(--radius)] bg-tile p-4">
+        <div ref={log} role="log" aria-label={t('Live transcript')} tabIndex={0} className="min-h-0 space-y-3 overflow-y-auto rounded-[var(--radius)] bg-tile p-4">
           {s.lines.map((l) => (
             <div key={l.id} className={l.speaker === 'rep' ? 'text-right' : ''}>
-              <span className="text-xs text-muted">{l.speaker === 'rep' ? 'You' : persona.firstName}</span>
+              <span className="text-xs text-muted">{l.speaker === 'rep' ? t('You') : d(persona.firstName)}</span>
               <p className={`w-fit max-w-[85%] rounded-2xl px-4 py-2.5 text-left ${l.speaker === 'rep' ? 'ml-auto rounded-br-sm bg-brand text-on-accent' : 'rounded-bl-sm bg-canvas'}`}>
                 {l.text}
               </p>
             </div>
           ))}
           {s.recording && (
-            <p className="ml-auto w-fit max-w-[85%] rounded-2xl border border-dashed border-brand px-4 py-2.5 text-muted">{s.partial || 'Listening to you…'}</p>
+            <p className="ml-auto w-fit max-w-[85%] rounded-2xl border border-dashed border-brand px-4 py-2.5 text-muted">{s.partial || t('Listening to you…')}</p>
           )}
         </div>
       </div>
@@ -269,7 +273,7 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
       <footer className="border-t border-line px-4 pb-5 pt-3">
         <div className="mx-auto max-w-2xl">
           <div className="min-h-6 text-center text-sm" aria-live="polite">
-            {s.problem ? <p className="text-bad">{problemText[s.problem]}</p> : hint && <p className="text-accent">Mentor whispers: {hint}</p>}
+            {s.problem ? <p className="text-bad">{t(problemText[s.problem])}</p> : hint && <p className="text-accent">{t('Mentor whispers: {hint}', { hint })}</p>}
           </div>
           <div className={`mt-2 items-center justify-center gap-8 ${s.phase === 'ended' ? 'hidden' : 'flex'}`}>
             <div className="w-28 text-center">
@@ -277,11 +281,11 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
                 variant="ghost"
                 className="whitespace-nowrap px-3 text-sm"
                 onClick={() => {
-                  setHint(whisper(s.state, persona));
+                  setHint(whisper(s.state, persona, locale));
                   onHint();
                 }}
               >
-                Need a hint
+                {t('Need a hint')}
               </Button>
             </div>
             <div className="text-center">
@@ -310,7 +314,7 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
             </div>
             <div className="w-28 text-center">
               <Button variant="danger" className="whitespace-nowrap px-4 text-sm" onClick={() => call.hangUp()}>
-                Hang up
+                {t('Hang up')}
               </Button>
             </div>
           </div>
@@ -318,7 +322,7 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
           {s.phase === 'ended' ? (
             <div className="py-6 text-center">
               <Button autoFocus onClick={() => onEnded(s)}>
-                See how it went
+                {t('See how it went')}
               </Button>
             </div>
           ) : (
@@ -327,12 +331,12 @@ function LiveCall({ call, persona, locale, goal, plan, onHint, onEnded }: {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 maxLength={600}
-                aria-label="Type instead of speaking"
-                placeholder="Or type what you want to say"
+                aria-label={t('Type instead of speaking')}
+                placeholder={t('Or type what you want to say')}
                 className="min-h-11 min-w-0 flex-1 rounded-[var(--radius)] border border-line px-4 text-base focus-visible:outline-2 focus-visible:outline-brand"
               />
               <Button type="submit" variant="secondary" disabled={!draft.trim() || !canTalk || s.recording}>
-                Say it
+                {t('Say it')}
               </Button>
             </form>
           )}

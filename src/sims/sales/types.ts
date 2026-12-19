@@ -1,4 +1,5 @@
 import type { Locale } from '@/contracts';
+import type { Text } from './i18n';
 
 /** Text in both call languages. Hindi uses Devanagari so speech engines read it correctly. */
 export type Localized = Record<Locale, string>;
@@ -64,7 +65,7 @@ export type EndReason = 'goal' | 'customer_hung_up' | 'student_hung_up' | 'time_
 export type Stage = 'prospect' | 'contacted' | 'replied' | 'call_done' | 'demo_booked' | 'lost';
 export type Pipeline = Record<PersonaId, Stage>;
 
-export const STAGES: { id: Stage; label: string }[] = [
+export const STAGES: { id: Stage; label: Text }[] = [
   { id: 'prospect', label: 'Prospect' },
   { id: 'contacted', label: 'Contacted' },
   { id: 'replied', label: 'Replied' },
@@ -83,6 +84,6 @@ const COUNTS: Record<Target['of'], Stage[]> = {
   replies: ['replied', 'call_done', 'demo_booked'],
   demos: ['demo_booked'],
 };
-export const TARGET_LABEL: Record<Target['of'], string> = { replies: 'Replies', demos: 'Demos and trials booked' };
+export const TARGET_LABEL: Record<Target['of'], Text> = { replies: 'Replies', demos: 'Demos and trials booked' };
 export const reached = (pipeline: Pipeline, of: Target['of']) =>
   Object.values(pipeline).filter((stage) => COUNTS[of].includes(stage)).length;

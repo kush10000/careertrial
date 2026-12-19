@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button, Card } from '@/src/contracts/ui';
 import { useDB } from '@/src/platform/hooks';
 import { BADGES } from '@/src/platform/game';
+import { careerName } from '@/src/platform/content';
 import { getModule } from '@/src/platform/registry';
 import { store } from '@/src/platform/store';
 import { Icon } from '@/src/platform/components/Icon';
@@ -23,7 +24,7 @@ export default function ProfilePage() {
     [t('profile.class'), String(s.cls)],
     [t('profile.lang'), s.locale === 'hi' ? 'हिन्दी' : 'English'],
     [t('profile.mode'), s.mode === 'week' ? t('onb.mode.week') : t('onb.mode.day')],
-    [t('profile.careers'), s.careers.map((c) => getModule(c)?.displayName ?? c).join(', ')],
+    [t('profile.careers'), s.careers.map((c) => { const m = getModule(c); return m ? careerName(m, s.locale) : c; }).join(', ')],
   ];
   return (
     <main className="flex flex-col gap-5">
@@ -72,7 +73,8 @@ export default function ProfilePage() {
         onCancel={() => setConfirm(false)}
         onConfirm={() => {
           store.reset();
-          localStorage.removeItem('careertrial:seen-unlocked');
+          // Everything the app and its modules keep on this device starts with this prefix.
+          Object.keys(localStorage).filter((k) => k.startsWith('careertrial:')).forEach((k) => localStorage.removeItem(k));
           router.replace('/onboarding');
         }}
       />

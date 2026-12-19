@@ -2,6 +2,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePrefersReducedMotion } from '@/sims/sales/ui/kit';
+import { useTr, type Text } from '../i18n';
 
 const SCENE_MS = 5000;
 
@@ -20,7 +21,7 @@ const shop = (
 );
 const pop = { initial: { scale: 0.4, opacity: 0 }, animate: { scale: 1, opacity: 1 }, transition: { delay: 0.7, duration: 0.4 } };
 
-const scenes: { title: string; text: string; art: ReactNode }[] = [
+const scenes: { title: Text; text: Text; art: ReactNode }[] = [
   {
     title: '9:00 Research', text: 'Before talking to anyone, you learn about their shop.',
     art: <>{person(110, 'l34 14')}{shop}<motion.g {...pop}><circle cx="205" cy="96" r="22" fill="none" stroke="var(--primary)" strokeWidth="6" /><path d="M221 112l18 18" stroke="var(--primary)" strokeWidth="7" strokeLinecap="round" /></motion.g></>,
@@ -45,6 +46,7 @@ const scenes: { title: string; text: string; art: ReactNode }[] = [
 
 /** The 25-second explainer. It plays by itself, or scene by scene when motion is reduced. */
 export function IntroStory() {
+  const { t } = useTr();
   const reduced = usePrefersReducedMotion();
   const [scene, setScene] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -76,15 +78,15 @@ export function IntroStory() {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-canvas p-4">
         <div className="min-h-12">
-          <p className="font-semibold">{title}</p>
-          <p className="text-sm text-muted">{text}</p>
+          <p className="font-semibold">{t(title)}</p>
+          <p className="text-sm text-muted">{t(text)}</p>
         </div>
         <div className="flex items-center gap-1">
           {scenes.map((s, i) => (
             <button
               key={s.title}
               type="button"
-              aria-label={`Scene ${i + 1}: ${s.title}`}
+              aria-label={t('Scene {n}: {title}', { n: i + 1, title: t(s.title) })}
               aria-current={i === scene}
               className="grid size-8 place-items-center"
               onClick={() => {
@@ -104,7 +106,7 @@ export function IntroStory() {
                 setPaused(playing);
               }}
             >
-              {playing ? 'Pause' : scene === scenes.length - 1 ? 'Replay' : 'Play'}
+              {t(playing ? 'Pause' : scene === scenes.length - 1 ? 'Replay' : 'Play')}
             </button>
           )}
         </div>

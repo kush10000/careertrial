@@ -1,6 +1,9 @@
 {
   "app.name": "CareerTrial",
   "app.promise": "Try a real day in a job. You decide what it means for you.",
+  "nav.main": "Main",
+  "player.clock": "Time in the simulation: {time}",
+  "mentor.typing": "Typing",
   "nav.home": "Home",
   "nav.careers": "Careers",
   "nav.report": "Report",
@@ -79,6 +82,8 @@
   "done.backMap": "Back to the map",
   "done.nextLevel": "Go to Level {n}",
   "done.weekNext": "Next day unlocks tomorrow",
+  "done.replayNextDay": "Play the next day",
+  "player.crashed": "Something went wrong in this simulation. Go back and try again.",
   "badge.earned": "Badge earned",
   "badge.firstSession": "First shift done",
   "badge.firstSwe": "First prod fix",

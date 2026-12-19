@@ -1,18 +1,20 @@
 'use client';
 import { useState } from 'react';
 import { Button, Card } from '@/sims/sales/ui/kit';
+import { useTr } from '../i18n';
 import { outcomeFor, type PanelProps } from '../panel';
 import { personas } from '../personas';
 import { Avatar } from '../ui/Avatar';
 
 export function ProspectReply({ event, actual, moveActual, onAction, onDone }: PanelProps<'prospect_reply'>) {
   const { personaId, message, question, options } = event.payload;
-  const persona = personas[personaId];
+  const { t, d } = useTr();
+  const name = d(personas[personaId].firstName);
   const [choice, setChoice] = useState<number | null>(null);
   const chosen = choice === null ? null : options[choice];
   return (
     <section>
-      <h2 className="text-2xl font-bold">{persona.firstName} sent a message</h2>
+      <h2 className="text-2xl font-bold">{t('{name} sent a message', { name })}</h2>
       <Card className="mt-5 flex items-start gap-4">
         <Avatar id={personaId} />
         <p className="rounded-2xl rounded-tl-sm bg-tile px-4 py-3 text-lg">{message}</p>
@@ -50,11 +52,11 @@ export function ProspectReply({ event, actual, moveActual, onAction, onDone }: P
             onDone({
               score: chosen.points,
               outcome: outcomeFor(chosen.points),
-              note: best ? `Answered ${persona.firstName}’s message clearly.` : `Replied to ${persona.firstName}, but missed what was being asked.`,
+              note: best ? t('Answered {name}’s message clearly.', { name }) : t('Replied to {name}, but missed what was being asked.', { name }),
             });
           }}
         >
-          Continue
+          {t('Continue')}
         </Button>
       )}
     </section>

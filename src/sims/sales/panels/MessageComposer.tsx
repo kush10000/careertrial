@@ -2,6 +2,7 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Badge, Button, Card } from '@/sims/sales/ui/kit';
+import { useTr, type Text } from '../i18n';
 import { outcomeFor, type Message, type PanelProps, type PanelResult } from '../panel';
 import { personas } from '../personas';
 import { scoreMessage, type MessageBand, type MessageScore } from '../scoring';
@@ -11,7 +12,7 @@ import { Avatar } from '../ui/Avatar';
 import { Rubric } from '../ui/Rubric';
 
 const MAX = 500;
-const bands: Record<MessageBand, { tone: 'good' | 'warn' | 'bad'; text: string }> = {
+const bands: Record<MessageBand, { tone: 'good' | 'warn' | 'bad'; text: Text }> = {
   interested: { tone: 'good', text: 'Interested' },
   unsure: { tone: 'warn', text: 'Has a doubt' },
   ignored: { tone: 'bad', text: 'No reply' },
@@ -24,7 +25,9 @@ function Conversation({ id, earlier, llm, onScored }: {
   llm: LlmClient;
   onScored(messages: Message[], result: MessageScore): void;
 }) {
+  const { locale, t, d } = useTr();
   const persona = personas[id];
+  const name = d(persona.firstName);
   const [text, setText] = useState('');
   const [sent, setSent] = useState<string | null>(null);
   const [result, setResult] = useState<MessageScore | null>(null);
@@ -41,7 +44,7 @@ function Conversation({ id, earlier, llm, onScored }: {
     // Nobody answers instantly: wait 1–3 s even when the score is ready sooner.
     const pause = new Promise((r) => setTimeout(r, 1200 + Math.min(1800, message.length * 8)));
     try {
-      const [scored] = await Promise.all([scoreMessage({ text: message, persona, previous: previous || undefined, llm, signal }), pause]);
+      const [scored] = await Promise.all([scoreMessage({ text: message, persona, previous: previous || undefined, locale, llm, signal }), pause]);
       if (signal.aborted) return;
       setResult(scored);
       const messages: Message[] = [...earlier, { from: 'rep', text: message }];
@@ -62,11 +65,11 @@ function Conversation({ id, earlier, llm, onScored }: {
         <div className="flex items-center gap-3 border-b border-line p-4">
           <Avatar id={id} size={44} />
           <div>
-            <p className="font-semibold">{persona.name}</p>
-            <p className="text-sm text-muted first-letter:uppercase">{`${persona.shop}, ${persona.city}`}</p>
+            <p className="font-semibold">{d(persona.name)}</p>
+            <p className="text-sm text-muted first-letter:uppercase">{`${d(persona.shop)}, ${d(persona.city)}`}</p>
           </div>
         </div>
-        <div className="flex-1 space-y-3 p-4" role="log" aria-label={`Messages with ${persona.firstName}`}>
+        <div className="flex-1 space-y-3 p-4" role="log" aria-label={t('Messages with {name}', { name })}>
           {bubbles.map((m, i) => (
             <p
               key={i}
@@ -76,13 +79,13 @@ function Conversation({ id, earlier, llm, onScored }: {
             </p>
           ))}
           {sent && !result && (
-            <p className="flex w-fit gap-1 rounded-2xl bg-tile px-4 py-4" aria-label={`Waiting for ${persona.firstName}`}>
+            <p className="flex w-fit gap-1 rounded-2xl bg-tile px-4 py-4" aria-label={t('Waiting for {name}', { name })}>
               {[0, 1, 2].map((i) => (
                 <span key={i} className="size-2 animate-bounce rounded-full bg-muted motion-reduce:animate-none" style={{ animationDelay: `${i * 120}ms` }} />
               ))}
             </p>
           )}
-          {result?.band === 'ignored' && <p className="text-sm text-muted">{persona.firstName} read it and didn’t reply.</p>}
+          {result?.band === 'ignored' && <p className="text-sm text-muted">{t('{name} read it and didn’t reply.', { name })}</p>}
         </div>
         {!sent && (
           <form
@@ -93,7 +96,7 @@ function Conversation({ id, earlier, llm, onScored }: {
             }}
           >
             <label className="sr-only" htmlFor={`msg-${id}`}>
-              Message to {persona.firstName}
+              {t('Message to {name}', { name })}
             </label>
             <textarea
               id={`msg-${id}`}
@@ -101,7 +104,7 @@ function Conversation({ id, earlier, llm, onScored }: {
               maxLength={MAX}
               rows={4}
               onChange={(e) => setText(e.target.value)}
-              placeholder={`Write to ${persona.firstName}…`}
+              placeholder={t('Write to {name}…', { name })}
               className="w-full resize-none rounded-[var(--radius)] border border-line p-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
             />
             <div className="mt-2 flex items-center justify-between">
@@ -109,7 +112,7 @@ function Conversation({ id, earlier, llm, onScored }: {
                 {text.length} / {MAX}
               </span>
               <Button type="submit" disabled={!text.trim()}>
-                Send
+                {t('Send')}
               </Button>
             </div>
           </form>
@@ -120,24 +123,24 @@ function Conversation({ id, earlier, llm, onScored }: {
           <>
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-4 flex items-center justify-between">
               <span className="text-3xl font-semibold tabular-nums">{result.score}</span>
-              <Badge tone={bands[result.band].tone}>{bands[result.band].text}</Badge>
+              <Badge tone={bands[result.band].tone}>{t(bands[result.band].text)}</Badge>
             </motion.div>
             <Rubric rows={result.rows} />
           </>
         ) : (
           <>
-            <h3 className="font-semibold">What we know</h3>
+            <h3 className="font-semibold">{t('What we know')}</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-muted">
               {persona.known.map((k) => (
-                <li key={k}>{k}</li>
+                <li key={k}>{d(k)}</li>
               ))}
             </ul>
-            <h3 className="mt-5 font-semibold">A good message</h3>
+            <h3 className="mt-5 font-semibold">{t('A good message')}</h3>
             <ul className="mt-2 space-y-1.5 text-sm text-muted">
-              <li>Is clearly for this shop</li>
-              <li>Says one way you can help</li>
-              <li>Takes ten seconds to read</li>
-              <li>Ends with one small question</li>
+              <li>{t('Is clearly for this shop')}</li>
+              <li>{t('Says one way you can help')}</li>
+              <li>{t('Takes ten seconds to read')}</li>
+              <li>{t('Ends with one small question')}</li>
             </ul>
           </>
         )}
@@ -147,6 +150,7 @@ function Conversation({ id, earlier, llm, onScored }: {
 }
 
 export function Outreach({ event, llm, setThread, moveActual, onAction, onToast, onDone }: PanelProps<'outreach'>) {
+  const { t, d } = useTr();
   const ids = event.payload.personaIds;
   const [active, setActive] = useState<PersonaId>(ids[0]);
   const activeRef = useRef(active);
@@ -161,14 +165,14 @@ export function Outreach({ event, llm, setThread, moveActual, onAction, onToast,
     const all = ids.map((id) => scores[id]!);
     const score = Math.round(all.reduce((n, s) => n + s.score, 0) / all.length);
     const replies = all.filter((s) => s.reply).length;
-    onDone({ score, outcome: outcomeFor(score), note: `Wrote to ${ids.length} shop owners and got ${replies} ${replies === 1 ? 'reply' : 'replies'}.` });
+    onDone({ score, outcome: outcomeFor(score), note: t(replies === 1 ? 'Wrote to {total} shop owners and got 1 reply.' : 'Wrote to {total} shop owners and got {n} replies.', { total: ids.length, n: replies }) });
   };
 
   return (
     <section>
-      <h2 className="text-2xl font-bold">Write your first messages</h2>
-      <p className="mt-1 text-muted">They have never heard of you. You can start the next message while you wait for a reply.</p>
-      <div className="my-5 flex flex-wrap gap-2" role="tablist" aria-label="Customers">
+      <h2 className="text-2xl font-bold">{t('Write your first messages')}</h2>
+      <p className="mt-1 text-muted">{t('They have never heard of you. You can start the next message while you wait for a reply.')}</p>
+      <div className="my-5 flex flex-wrap gap-2" role="tablist" aria-label={t('Customers')}>
         {ids.map((id) => (
           <button
             key={id}
@@ -180,7 +184,7 @@ export function Outreach({ event, llm, setThread, moveActual, onAction, onToast,
             onClick={() => open(id)}
             className={`flex min-h-11 items-center gap-2 rounded-full px-4 text-base ${active === id ? 'bg-accent text-on-accent' : 'bg-canvas text-ink ring-1 ring-line'}`}
           >
-            {personas[id].firstName}
+            {d(personas[id].firstName)}
             {scores[id] && <span className="tabular-nums opacity-80">{scores[id].score}</span>}
           </button>
         ))}
@@ -196,19 +200,20 @@ export function Outreach({ event, llm, setThread, moveActual, onAction, onToast,
               setThread(id, messages, result.score);
               moveActual(id, result.reply ? 'replied' : 'contacted');
               onAction({ personaId: id, score: result.score, band: result.band });
-              if (activeRef.current !== id && result.reply) onToast(`${personas[id].firstName} replied`);
+              if (activeRef.current !== id && result.reply) onToast(t('{name} replied', { name: d(personas[id].firstName) }));
             }}
           />
         </div>
       ))}
       <Button className="mt-5" disabled={done.length < ids.length} onClick={finish}>
-        {done.length < ids.length ? `${done.length} of ${ids.length} sent` : 'Continue'}
+        {done.length < ids.length ? t('{n} of {total} sent', { n: done.length, total: ids.length }) : t('Continue')}
       </Button>
     </section>
   );
 }
 
 export function FollowUp({ event, llm, threads, actual, setThread, moveActual, onAction, onDone }: PanelProps<'follow_up'>) {
+  const { t, d } = useTr();
   // Fixed on first render: scoring the follow-up changes `threads`, which must not switch the customer.
   const [{ id, earlier }] = useState(() => {
     const { personaId, earlier: firstMessage, theirReply } = event.payload;
@@ -222,13 +227,13 @@ export function FollowUp({ event, llm, threads, actual, setThread, moveActual, o
     return { id: weakest ?? 'ramesh', earlier: weakest ? threads[weakest]!.messages : [] };
   });
   const [result, setResult] = useState<PanelResult | null>(null);
-  const persona = personas[id];
+  const name = d(personas[id].firstName);
   const answered = earlier.at(-1)?.from === 'customer';
   return (
     <section>
-      <h2 className="text-2xl font-bold">One follow-up</h2>
+      <h2 className="text-2xl font-bold">{t('One follow-up')}</h2>
       <p className="mb-5 mt-1 text-muted">
-        {answered ? `${persona.firstName} answered. Reply to what was said.` : `${persona.firstName} hasn’t replied. Try once more, with something new.`}
+        {t(answered ? '{name} answered. Reply to what was said.' : '{name} hasn’t replied. Try once more, with something new.', { name })}
       </p>
       <Conversation
         id={id}
@@ -241,12 +246,12 @@ export function FollowUp({ event, llm, threads, actual, setThread, moveActual, o
           setResult({
             score: scored.score,
             outcome: outcomeFor(scored.score),
-            note: scored.reply ? `Followed up with ${persona.firstName} and got a reply.` : `Followed up with ${persona.firstName}, with no reply yet.`,
+            note: t(scored.reply ? 'Followed up with {name} and got a reply.' : 'Followed up with {name}, with no reply yet.', { name }),
           });
         }}
       />
       <Button className="mt-5" disabled={!result} onClick={() => onDone(result)}>
-        Continue
+        {t('Continue')}
       </Button>
     </section>
   );
