@@ -3,7 +3,7 @@ import Anthropic, { CredentialsError } from '@anthropic-ai/sdk';
 import type { LlmRequest, LlmResponse } from '@/src/contracts';
 
 
-const MODEL = process.env.LLM_MODEL || 'claude-opus-5-5';
+const MODEL = process.env.LLM_MODEL || 'claude-sonnet-5-5';
 // A live sales call makes several requests a minute (customer reply + feedback), so the limit is per minute per visitor.
 const RATE_PER_MIN = Number(process.env.LLM_RATE_LIMIT_PER_MIN || 60);
 const MAX_MESSAGES = 60; // call transcripts are long
