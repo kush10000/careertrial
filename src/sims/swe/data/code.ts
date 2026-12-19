@@ -24,11 +24,29 @@ export const cases = [0, 1, 2, 5].map((n) => ({
   value: n ? 25 + 5 * n : 0,
 }));
 
-// Tab-local handoff across DevHost remounts. Independent days still have fixtures.
+// Work passed from one day to the next. Independent days still have fixtures.
 export const handoffs = {
   day: { brief: "", feature: "", release: "" },
   week: { brief: "", feature: "", release: "" },
 };
+// A student plays the week over five real days, so the week's work is kept on the device.
+const WEEK_KEY = "careertrial:swe-week";
+export function loadWeek() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(WEEK_KEY) || "{}");
+    for (const k of ["brief", "feature", "release"] as const)
+      if (typeof saved[k] === "string") handoffs.week[k] = saved[k];
+  } catch {
+    // Storage blocked or damaged: the fixtures take over.
+  }
+}
+export function saveWeek() {
+  try {
+    localStorage.setItem(WEEK_KEY, JSON.stringify(handoffs.week));
+  } catch {
+    // Storage full or blocked: keep it in memory.
+  }
+}
 export function candidate(feature: string) {
   if (!feature) return ci;
   return `function estimate(items) {

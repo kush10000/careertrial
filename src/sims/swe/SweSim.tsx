@@ -25,7 +25,7 @@ import { CodeEditor, Pipeline, PullRequest, TestRunner } from "./panels/Work";
 import { score, Actions } from "./scoring";
 import { pm, grade } from "./team";
 import { run, Run } from "./runner/worker";
-import { starter, candidate, handoffs, order, cases } from "./data/code";
+import { starter, candidate, handoffs, loadWeek, saveWeek, order, cases } from "./data/code";
 const blank: Actions = {
   wrong: 0,
   facts: [],
@@ -135,8 +135,13 @@ function SessionWorkspace({
     start.current = Date.now();
     lock.current = false;
     emit("started");
-    if (first && scenario.duration === "week" && session.label === "Monday")
-      Object.assign(handoff, { brief: "", feature: "", release: "" });
+    if (first && scenario.duration === "week") {
+      loadWeek();
+      if (session.label === "Monday") {
+        Object.assign(handoff, { brief: "", feature: "", release: "" });
+        saveWeek();
+      }
+    }
     if (type === "code_review") edit(candidate(handoff.feature));
     if (type === "code_task" && incident)
       say(
@@ -233,6 +238,7 @@ function SessionWorkspace({
     if (type === "code_task" && !incident && state.passes === cases.length)
       handoff.feature = code;
     if (type === "ci_fix") handoff.release = code;
+    if (scenario.duration === "week") saveWeek();
     track(note);
     if (e.skills.length) {
       const r = score(
