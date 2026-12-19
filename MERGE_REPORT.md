@@ -34,6 +34,7 @@ None. `src/contracts` is identical to the kickoff commit.
 3. **Career and skill names in Hindi** (`src/platform/content.ts`), and `ci-cd` is shown as "CI/CD".
 4. **The SWE week keeps its work between days** (`src/sims/swe/data/code.ts`). It is saved on the device, so a student who comes back the next day finds their own brief and code. Start over clears it.
 5. **A finished week can be replayed day by day.** Before, "Play again" only opened Monday.
+6. **Hindi SWE module** (`src/sims/swe/i18n`, and `team.ts` for what Mira says). Every scenario, screen, hint and report note is in Hindi, and the intro video has Hindi captions. Mira understands questions typed in Hindi, and a Hindi team update is graded by the same rules. Code, logs and file names stay in English, as they are at work; only the comments in the code are translated.
 
 ## Flows
 
@@ -45,7 +46,7 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 | b. Sales L3 call with Ramesh, browser voice tier | Pass | Now run inside the shell after sales L1 and L2, not only in `/dev/sales`. Lines were typed, not spoken. Two problems found and a demo booked. |
 | c. SWE week, Monday to Friday | Pass | Tuesday shows Monday's brief. Wednesday and Thursday open Tuesday's code. Wednesday's incident interrupts by itself. Friday releases Thursday's fix. The full-week badge is earned. |
 | c2. SWE week with a page reload between days | Pass | Reloaded before Tuesday, Thursday and Friday (Wednesday was marked as done for this run). Monday's brief, Tuesday's code and Thursday's fix were all still there. |
-| d. Hindi | Pass for the platform and sales | Sales Levels 1 to 4 played in Hindi. No English was left on the sales or platform screens. SWE tasks are still in English. The Hindi sales week was not played, but a test checks that its text is translated. |
+| d. Hindi | Pass | Levels 1 to 4 and the full week played in Hindi for both careers. Only code, logs, file names, "CI/CD" and the code editor's own label were in English. SWE Levels 1 to 4 were played again in English afterwards. |
 | e. Report after both careers | Pass | Both careers have a tab. Nothing recommends, rules out or compares careers. The written summary shows its "not available" message without a key. |
 
 ### Automated checks
@@ -54,7 +55,7 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 | --- | --- |
 | `npx tsc --noEmit` | Pass |
 | `npx eslint` | 0 errors, 2 hook-dependency warnings in `SweSim.tsx` |
-| `npm test` | 107 tests pass, plus the SWE scoring checks |
+| `npm test` | 134 tests pass, plus the SWE scoring checks |
 | `npm run build` | Pass |
 | `tests/swe/smoke.cjs` | Not run. It needs Playwright and Chrome, and Playwright is not in `package.json`. |
 
@@ -68,9 +69,8 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 
 **Hindi**
 
-- The SWE module is English only. In Hindi mode its tasks, hints and notes stay in English.
 - The Hindi text was written with AI help and has not been read by a Hindi teacher. Have one check it before a school uses it.
-- The SWE intro video and its captions are in English.
+- The words drawn inside the SWE intro video are in English. Only its captions are translated.
 
 **Week mode**
 
