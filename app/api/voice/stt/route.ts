@@ -1,5 +1,5 @@
 import { fail, guard } from '../_lib/guard';
-import { languageCode, sarvam, voiceReady } from '../_lib/sarvam';
+import { elevenlabs, sttModel, voiceReady } from '../_lib/elevenlabs';
 
 const MAX_BYTES = 2_000_000; // about 30 s of opus with plenty of room
 const KEYTERMS = ['Dukaan Khata', 'udhaar', 'kirana', 'demo', 'billing', 'stock', 'free trial'];
@@ -20,12 +20,16 @@ export async function POST(request: Request) {
 
   const body = new FormData();
   body.set('file', audio, audio.type.includes('mp4') ? 'speech.mp4' : 'speech.webm');
-  body.set('model', 'saaras:v4');
-  body.set('mode', 'codemix');
-  body.set('language_code', languageCode[locale]);
-  body.set('keyterms', JSON.stringify(KEYTERMS));
+  const model = sttModel();
+  body.set('model_id', model);
+  body.set('language_code', locale);
+  // Students mix both languages in one sentence. Only scribe_v3 takes a second language.
+  if (model === 'scribe_v3') body.append('secondary_language_codes', locale === 'hi' ? 'en' : 'hi');
+  body.set('tag_audio_events', 'false'); // no "(laughter)" in what the student said
+  for (const term of KEYTERMS) body.append('keyterms', term);
 
-  const result = await sarvam<{ transcript?: string }>('/speech-to-text', { body }, request.signal);
+  const res = await elevenlabs('/v1/speech-to-text', { method: 'POST', body }, request.signal);
+  const result = (await res?.json().catch(() => null)) as { text?: string } | null | undefined;
   if (!result) return fail(502, 'speech_failed');
-  return Response.json({ text: (result.transcript ?? '').trim() }, { headers: { 'cache-control': 'no-store' } });
+  return Response.json({ text: (result.text ?? '').trim() }, { headers: { 'cache-control': 'no-store' } });
 }

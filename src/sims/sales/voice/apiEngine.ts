@@ -2,7 +2,7 @@ import { speakWithBrowser } from './browserEngine';
 import { closeMic, meter, openMic } from './mic';
 import { VoiceError, type Listening, type VoiceEngine } from './types';
 
-const MAX_RECORDING_MS = 25_000; // the speech provider's quick route is for under 30 s
+const MAX_RECORDING_MS = 25_000; // keeps one turn short, and the upload small on a slow phone
 
 /** Tier 2: record, send to /api/voice/stt, and play natural speech from /api/voice/tts. */
 export function createApiEngine(): VoiceEngine {

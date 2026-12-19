@@ -334,7 +334,7 @@ export const HI = {
   '{goal}.': '{goal}।',
   'Your call plan': 'आपकी कॉल की योजना',
   'Language for this call': 'इस कॉल की भाषा',
-  'Your browser will ask to use the microphone, so {name} can hear you. It is on only while you press the button. Your voice is turned into text and never saved. You can also type.': 'ब्राउज़र माइक्रोफ़ोन की अनुमति माँगेगा, ताकि {name} आपको सुन सकें। माइक सिर्फ़ तब चालू रहता है जब आप बटन दबाते हैं। आपकी आवाज़ को टेक्स्ट में बदला जाता है और कभी सेव नहीं किया जाता। आप टाइप भी कर सकते हैं।',
+  'Your browser will ask to use the microphone, so {name} can hear you. It is on only while you press the button. Your voice is sent to a speech service to turn it into text. This app never saves it, but the service may keep a copy. You can also type.': 'ब्राउज़र माइक्रोफ़ोन की अनुमति माँगेगा, ताकि {name} आपको सुन सकें। माइक सिर्फ़ तब चालू रहता है जब आप बटन दबाते हैं। आपकी आवाज़ को टेक्स्ट में बदलने के लिए एक स्पीच सेवा को भेजा जाता है। यह ऐप उसे कभी सेव नहीं करता, पर वह सेवा उसकी कॉपी रख सकती है। आप टाइप भी कर सकते हैं।',
   'Call {name}': '{name} को कॉल करें',
   'Looking at how the call went…': 'देख रहे हैं कि कॉल कैसी रही…',
 

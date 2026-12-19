@@ -15,7 +15,7 @@ All five test flows pass at 360 px with no API or voice keys. Typecheck, tests a
 | `src/platform` (Member 1) | Progress is keyed by scenario and session, because SWE reuses session ids such as `s0`. The shell clock follows the module's event time. `contract.test.ts` checks every scenario against the contract. `onboarding.test.tsx` is new. |
 | `app/` | The player shell sets the career accent. The report lists each college subject once. Onboarding restarts at step 1 (see fixes). `/dev/swe` and `/dev/sales` still run each module alone. |
 | `app/api/llm` | Returns `503 not_configured` without a key, so modules use their scripts. Adds a same-origin check, a rate limit and a timeout. |
-| `app/api/voice` (Member 3) | Imported with the sales module. |
+| `app/api/voice` (Member 3) | Imported with the sales module. Now uses ElevenLabs instead of Sarvam. A missing or bad key falls back to the browser's own speech. |
 | `public/` | SWE intro video with captions. |
 
 ### Contract changes
@@ -55,7 +55,7 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 | --- | --- |
 | `npx tsc --noEmit` | Pass |
 | `npx eslint` | 0 errors, 2 hook-dependency warnings in `SweSim.tsx` |
-| `npm test` | 134 tests pass, plus the SWE scoring checks |
+| `npm test` | 139 tests pass, plus the SWE scoring checks |
 | `npm run build` | Pass |
 | `tests/swe/smoke.cjs` | Not run. It needs Playwright and Chrome, and Playwright is not in `package.json`. |
 
@@ -64,7 +64,8 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 **Not tested**
 
 - The AI summary in the report, AI customers and the mentor's AI replies, because no Anthropic key was available. The "never recommend" rule for the AI summary is only in its prompt until then.
-- Sarvam voices, a real microphone and audible speech.
+- ElevenLabs voices with a real key, a real microphone and audible speech. The voice routes were tested against a fake ElevenLabs.
+- ElevenLabs keeps request logs unless the account is on an Enterprise plan, so the call screen tells students the speech service may keep a copy of their voice. Check its terms for under-18s before a school pilot.
 - A real Android phone.
 
 **Hindi**

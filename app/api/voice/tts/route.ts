@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { fail, guard } from '../_lib/guard';
-import { languageCode, sarvam, voiceReady } from '../_lib/sarvam';
+import { elevenlabs, SPEAKERS, ttsModel, voiceReady, voices } from '../_lib/elevenlabs';
 
 const bodySchema = z.object({
   text: z.string().trim().min(1).max(700),
   locale: z.enum(['en', 'hi']),
-  speaker: z.enum(['anand', 'roopa', 'vijay']),
-  pace: z.number().min(0.7).max(1.3).default(1),
+  speaker: z.enum(SPEAKERS),
+  pace: z.number().min(0.7).max(1.2).default(1),
 });
 
 /** Text to speech for the three shop owners only. */
@@ -19,23 +19,17 @@ export async function POST(request: Request) {
   if (!parsed.success) return fail(400, 'bad_request');
   const { text, locale, speaker, pace } = parsed.data;
 
-  const result = await sarvam<{ audios?: string[] }>(
-    '/text-to-speech',
+  const voice = (await voices(request.signal))?.[speaker];
+  if (!voice) return fail(502, 'speech_failed');
+  const res = await elevenlabs(
+    `/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_64`,
     {
-      json: true,
-      body: JSON.stringify({
-        text,
-        language_code: languageCode[locale],
-        model: 'bulbul:v3',
-        speaker,
-        pace,
-        output_audio_codec: 'mp3',
-      }),
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text, model_id: ttsModel(), language_code: locale, voice_settings: { speed: pace } }),
     },
     request.signal,
   );
-  if (!result?.audios?.length) return fail(502, 'speech_failed');
-  return new Response(Buffer.from(result.audios.join(''), 'base64'), {
-    headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' },
-  });
+  if (!res) return fail(502, 'speech_failed');
+  return new Response(res.body, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' } });
 }

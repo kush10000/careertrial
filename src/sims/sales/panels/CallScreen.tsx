@@ -121,7 +121,7 @@ export function VoiceCall({ event, locale, llm, moveActual, onAction, onHint, on
             </div>
           </fieldset>
           <p className="mt-6 text-sm text-muted">
-            {t('Your browser will ask to use the microphone, so {name} can hear you. It is on only while you press the button. Your voice is turned into text and never saved. You can also type.', { name })}
+            {t('Your browser will ask to use the microphone, so {name} can hear you. It is on only while you press the button. Your voice is sent to a speech service to turn it into text. This app never saves it, but the service may keep a copy. You can also type.', { name })}
           </p>
           <Button className="mt-5 w-full" disabled={starting} onClick={() => void dial()}>
             {t('Call {name}', { name })}

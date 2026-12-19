@@ -56,7 +56,7 @@ export const farida: Persona = {
       hi: 'ठीक है। गुरुवार को ग्यारह बजे दिखाइए, और data वाली बात लिखकर लाइए।',
     },
   },
-  voice: { speaker: 'roopa', pitch: 1, rate: 0.97 },
+  voice: { speaker: 'farida', pitch: 1, rate: 0.97 },
   lines: {
     greeting: { en: 'Hello, Shaikh Medicals. Who is speaking?', hi: 'हैलो, शेख मेडिकल्स। कौन बोल रहे हैं?' },
     smallTalk: { en: 'I see. And how can I help you?', hi: 'अच्छा। बताइए, क्या काम है?' },

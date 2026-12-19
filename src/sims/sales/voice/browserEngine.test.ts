@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBrowserEngine, pickVoice, speakWithBrowser } from './browserEngine';
 import type { VoiceError } from './types';
 
-const voice = { gender: 'male', speaker: 'anand', pitch: 0.9, rate: 1 } as const;
+const voice = { gender: 'male', speaker: 'ramesh', pitch: 0.9, rate: 1 } as const;
 const v = (name: string, lang: string) => ({ name, lang }) as SpeechSynthesisVoice;
 
 class FakeRecognition {

@@ -56,7 +56,7 @@ export const ramesh: Persona = {
       hi: 'अच्छा, ठीक है। कल तीन बजे आ जाओ, तब दुकान खाली रहती है। सिर्फ़ पंद्रह मिनट!',
     },
   },
-  voice: { speaker: 'anand', pitch: 0.9, rate: 1 },
+  voice: { speaker: 'ramesh', pitch: 0.9, rate: 1 },
   lines: {
     greeting: {
       en: 'Haan, hello? Who is this? Speak fast, customers are standing.',

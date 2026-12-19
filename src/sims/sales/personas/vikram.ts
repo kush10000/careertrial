@@ -56,7 +56,7 @@ export const vikram: Persona = {
       hi: 'ठीक है। एक counter, एक हफ़्ता, free. cashiers को पसंद आया तो बात करेंगे।',
     },
   },
-  voice: { speaker: 'vijay', pitch: 0.8, rate: 1.06 },
+  voice: { speaker: 'vikram', pitch: 0.8, rate: 1.06 },
   lines: {
     greeting: { en: 'Vikram Rao. Yes, who is this?', hi: 'विक्रम राव बोल रहा हूँ। हाँ, कौन?' },
     smallTalk: { en: 'Okay. I have five minutes. What is it?', hi: 'ठीक है। मेरे पास पाँच मिनट हैं। बताइए।' },
