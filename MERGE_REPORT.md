@@ -27,6 +27,14 @@ None. `src/contracts` is identical to the kickoff commit.
 1. **Change answers opened on the last onboarding step** (`app/onboarding/page.tsx`). Next keeps a visited page's state while it is hidden, so a student going to Profile → Change answers to switch language landed on "How do you want to play?". It now starts at step 1 with the saved answers, and blank after Start over. `src/platform/onboarding.test.tsx` covers it and fails without the fix.
 2. **The SWE week showed Monday's brief every day** (`src/sims/swe/index.ts`). The card before Tuesday to Friday still said to ask the product manager for four details. The week now has one brief that fits all five days.
 
+### Added after the merge
+
+1. **Hindi sales module** (`src/sims/sales/i18n`). All five sales scenarios, every screen, the scorecards and the notes in the report are in Hindi. The English sentence is the key, so a missing translation fails the typecheck or a test. Hindi scenarios share their ids with the English ones, so progress carries over when a student switches language.
+2. **Names typed in Hindi now count.** The offline message score only recognised "Ramesh" in Latin letters, so "रमेश जी" lost marks.
+3. **Career and skill names in Hindi** (`src/platform/content.ts`), and `ci-cd` is shown as "CI/CD".
+4. **The SWE week keeps its work between days** (`src/sims/swe/data/code.ts`). It is saved on the device, so a student who comes back the next day finds their own brief and code. Start over clears it.
+5. **A finished week can be replayed day by day.** Before, "Play again" only opened Monday.
+
 ## Flows
 
 Run on the dev server in the desktop app's built-in browser, emulating a 360 px wide Android phone, with no keys set. Flows a to e were played by a script that clicks the real controls. It also watched for horizontal overflow and console errors, and found none.
@@ -36,8 +44,8 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 | a. Onboarding → SWE L1 → L2 → L3 incident → report | Pass | Levels unlock in order and all results reach the report. |
 | b. Sales L3 call with Ramesh, browser voice tier | Pass | Now run inside the shell after sales L1 and L2, not only in `/dev/sales`. Lines were typed, not spoken. Two problems found and a demo booked. |
 | c. SWE week, Monday to Friday | Pass | Tuesday shows Monday's brief. Wednesday and Thursday open Tuesday's code. Wednesday's incident interrupts by itself. Friday releases Thursday's fix. The full-week badge is earned. |
-| c2. Week after a page reload | Pass | Checked on Thursday: the day uses its built-in code and can be finished. |
-| d. Hindi | Pass, with limits | All 125 platform strings switch, Devanagari renders, the glossary and 2035 cards are in Hindi, and Ramesh speaks Hinglish for the whole call. See known issues for what stays in English. |
+| c2. SWE week with a page reload between days | Pass | Reloaded before Tuesday, Thursday and Friday (Wednesday was marked as done for this run). Monday's brief, Tuesday's code and Thursday's fix were all still there. |
+| d. Hindi | Pass for the platform and sales | Sales Levels 1 to 4 played in Hindi. No English was left on the sales or platform screens. SWE tasks are still in English. The Hindi sales week was not played, but a test checks that its text is translated. |
 | e. Report after both careers | Pass | Both careers have a tab. Nothing recommends, rules out or compares careers. The written summary shows its "not available" message without a key. |
 
 ### Automated checks
@@ -46,7 +54,7 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 | --- | --- |
 | `npx tsc --noEmit` | Pass |
 | `npx eslint` | 0 errors, 2 hook-dependency warnings in `SweSim.tsx` |
-| `npm test` | 82 tests pass, plus the SWE scoring checks |
+| `npm test` | 107 tests pass, plus the SWE scoring checks |
 | `npm run build` | Pass |
 | `tests/swe/smoke.cjs` | Not run. It needs Playwright and Chrome, and Playwright is not in `package.json`. |
 
@@ -60,19 +68,18 @@ Run on the dev server in the desktop app's built-in browser, emulating a 360 px 
 
 **Hindi**
 
-- Both modules only have English scenarios. In Hindi mode the platform is in Hindi, but the tasks, career names, scripted mentor hints and the notes in the report are in English. A Hindi-medium pilot needs these translated.
+- The SWE module is English only. In Hindi mode its tasks, hints and notes stay in English.
+- The Hindi text was written with AI help and has not been read by a Hindi teacher. Have one check it before a school uses it.
+- The SWE intro video and its captions are in English.
 
 **Week mode**
 
 - Week scenarios exist only at Level 4, so a student who picks "A week" plays three single-day levels first.
-- SWE keeps the week's work in memory. A real student comes back the next day with a fresh page, so their own code and brief are replaced by built-in ones.
-- "Play again" on a finished week only opens Monday.
 
 **Design**
 
 - `design-system/careertrial/MASTER.md` does not exist. The tokens were made by hand.
 - SWE code and log views keep dark syntax colours on purpose.
-- The report shows the `ci-cd` skill as "Ci Cd".
 
 ## Three-minute demo
 
